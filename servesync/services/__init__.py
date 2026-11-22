@@ -29,6 +29,7 @@ from servesync.services.dashboard_service import (
     VolunteerSummary,
 )
 from servesync.services.data_service import DataService, ImportPreview, ImportRow
+from servesync.services.engagement_service import EngagementService
 from servesync.services.matching_service import MatchingService, ScoreFactor, ShiftMatch, VolunteerMatch
 from servesync.services.opportunity_service import OpportunityService
 from servesync.services.records_service import Milestone, RecordsService, Verification
@@ -70,6 +71,7 @@ class Services:
     coordination: CoordinationService
     records: RecordsService
     data: DataService
+    engagement: EngagementService
 
     @classmethod
     def create(
@@ -106,6 +108,7 @@ class Services:
             coordination=CoordinationService(store, clock),
             records=RecordsService(store, clock),
             data=DataService(store, clock),
+            engagement=EngagementService(store, clock),
         )
 
 
@@ -119,6 +122,7 @@ __all__ = [
     "DashboardService",
     "DataService",
     "DriftAlert",
+    "EngagementService",
     "FeaturedEvent",
     "FixedClock",
     "ImportPreview",

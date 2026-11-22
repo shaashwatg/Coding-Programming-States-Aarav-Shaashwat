@@ -18,6 +18,7 @@ from servesync.services import Permission
 from servesync.services.rules import best_role, describe_access_gaps
 from servesync.ui.context import AppContext
 from servesync.ui.dialogs.coordination_dialogs import save_calendar_file
+from servesync.ui.dialogs.engagement_dialogs import ensure_waiver
 from servesync.ui.dialogs.shift_detail import open_shift
 from servesync.ui.widgets.common import Panel, format_hours, format_when, guarded, make_button, make_label, set_prop
 from servesync.ui.widgets.elements import FactList, SpotMeter, divider
@@ -216,6 +217,8 @@ class ShiftInfoPanel(Panel):
             scheduling.leave_waitlist(self._ctx.session, shift_id, volunteer_id)
             self._ctx.changed(tr("You left the waitlist."))
         else:
+            if not ensure_waiver(self._ctx, self):
+                return
             role_id = self.role_box.currentData() if self.role_box.isVisible() else None
             scheduling.sign_up(self._ctx.session, shift_id, volunteer_id, role_id)
             self._ctx.changed(

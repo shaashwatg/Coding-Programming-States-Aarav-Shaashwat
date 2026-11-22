@@ -22,6 +22,7 @@ from servesync.models import (
     AvailabilitySlot,
     Certification,
     CredentialKind,
+    HourLogStatus,
     ServiceRecord,
     Volunteer,
     VolunteerParticipation,
@@ -215,10 +216,16 @@ class VolunteerService(Service):
 
     def hour_goal_progress(self, session: Session, volunteer_id: int) -> HourGoalProgress | None:
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
+        logged = [
+            (log.served_on, log.hours)
+            for log in self._store.engagement.logs_for(volunteer_id)
+            if log.status is HourLogStatus.APPROVED
+        ]
         return hour_goal_progress(
             self._store.volunteers.get(volunteer_id),
             self._store.assignments.history(volunteer_id),
             self._clock.now().date(),
+            logged,
         )
 
     def add_certification(

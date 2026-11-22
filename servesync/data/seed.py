@@ -29,8 +29,9 @@ from datetime import date, datetime, time, timedelta
 
 from servesync.config import MINIMUM_VOLUNTEER_AGE
 from servesync.core.errors import BusinessRuleError
-from servesync.core.security import DEFAULT_ITERATIONS, hash_password
+from servesync.core.security import DEFAULT_ITERATIONS, hash_password, waiver_fingerprint
 from servesync.core.validators import calculate_age
+from servesync.data.converters import datetime_to_db
 from servesync.data.store import DataStore
 from servesync.models import (
     AccessNeed,
@@ -40,6 +41,8 @@ from servesync.models import (
     Certification,
     CredentialKind,
     DayPart,
+    HourLog,
+    HourLogStatus,
     NoticeKind,
     Opportunity,
     OpportunityCategory,
@@ -305,6 +308,7 @@ def seed_demo_data(
         _add_announcements_and_kiosk_times(store, volunteers, today)
         _add_issued_documents(store, volunteers, today)
         _add_history_and_privacy_request(store, volunteers, today)
+        _add_engagement(store, rng, volunteers, today)
 
     summary = SeedSummary(
         volunteers=len(volunteers),
@@ -1078,6 +1082,116 @@ def _add_history_and_privacy_request(store: DataStore, volunteers: list[Voluntee
         store.deletion_requests.add(
             _saved_id(archived[0].volunteer_id), start + timedelta(days=5), DEMO_DELETION_REASON
         )
+
+
+DEMO_WAIVER_TEXT = (
+    "I am volunteering of my own free will. I understand that some activities involve lifting, "
+    "standing, and being outdoors, and I agree to follow staff safety instructions. I will tell "
+    "a coordinator about anything that affects my safety or the safety of others. I give "
+    "permission for first aid if I am hurt while volunteering, and I release the organization "
+    "from claims for injuries that are not caused by its negligence."
+)
+
+#: Things volunteers really do between shifts, for the demo's logged hours.
+_DEMO_LOGS = (
+    ("Picked up a grocery-store donation and drove it to the pantry", 1.5),
+    ("Called new volunteers to welcome them", 2.0),
+    ("Made reading flash cards at home for Reading Buddies", 3.0),
+    ("Posted flyers about the coat drive at three libraries", 2.5),
+    ("Translated the welcome letter into Spanish", 1.0),
+    ("Picked up litter on the trail on my own", 1.5),
+    ("Helped set up chairs before the board meeting", 1.0),
+    ("Repaired two donated bikes for the bike drive", 2.0),
+)
+
+_DEMO_COMMENTS = (
+    "Well organized, and the team lead explained everything.",
+    "Loved working with the kids. Would come back!",
+    "We ran out of gloves near the end.",
+    "Great group. Parking was hard to find.",
+    "",
+    "Clear instructions and a friendly crew.",
+    "",
+    "It would help to know where to check in.",
+)
+
+
+def _add_engagement(store: DataStore, rng: random.Random, volunteers: list[Volunteer], today: date) -> None:
+    """Waiver signatures, logged hours, shift ratings, confirmations, and leaderboard opt-ins."""
+    now = datetime.combine(today, time(9, 0))
+    store.settings.set_waiver_text(DEMO_WAIVER_TEXT)
+    fingerprint = waiver_fingerprint(DEMO_WAIVER_TEXT)
+    active = [v for v in volunteers if v.status is VolunteerStatus.ACTIVE]
+    for volunteer in active:  # everyone active has signed within the last year
+        signed = now - timedelta(days=rng.randint(5, 300))
+        store.engagement.add_signature(_saved_id(volunteer.volunteer_id), volunteer.legal_name, signed, fingerprint)
+
+    # Logged hours: Jordan has one of each status; three other people are waiting for review.
+    jordan = volunteers[0]
+    statuses = [
+        (jordan, HourLogStatus.APPROVED, ""),
+        (jordan, HourLogStatus.PENDING, ""),
+        (jordan, HourLogStatus.DECLINED, "This was part of a scheduled shift, so it is already counted."),
+        (active[3], HourLogStatus.PENDING, ""),
+        (active[5], HourLogStatus.PENDING, ""),
+        (active[8], HourLogStatus.APPROVED, ""),
+        (active[11], HourLogStatus.APPROVED, ""),
+        (active[14], HourLogStatus.PENDING, ""),
+    ]
+    for index, (volunteer, status, response) in enumerate(statuses):
+        description, hours = _DEMO_LOGS[index % len(_DEMO_LOGS)]
+        served = today - timedelta(days=2 + index * 3)
+        submitted = datetime.combine(served + timedelta(days=1), time(18, 30))
+        reviewed = status is not HourLogStatus.PENDING
+        store.engagement.add_log(
+            HourLog(
+                volunteer_id=_saved_id(volunteer.volunteer_id),
+                served_on=served,
+                hours=hours,
+                description=description,
+                submitted_at=submitted,
+                status=status,
+                reviewed_by="coordinator" if reviewed else None,
+                reviewed_at=submitted + timedelta(days=1) if reviewed else None,
+                response=response,
+            )
+        )
+
+    # Ratings for most shifts served in the last month (people are busy; not everyone rates).
+    since = datetime_to_db(now - timedelta(days=30))
+    rows = store.db.query_all(
+        """
+        SELECT a.assignment_id FROM assignments AS a JOIN shifts AS s ON s.shift_id = a.shift_id
+        WHERE a.status = 'ATTENDED' AND s.starts_at >= ? AND a.volunteer_id != ? ORDER BY a.assignment_id
+        """,
+        (since, _saved_id(jordan.volunteer_id)),
+    )
+    for row in rows:
+        if rng.random() < 0.7:
+            rating = rng.choices((5, 4, 3, 2), weights=(55, 30, 11, 4))[0]
+            store.engagement.save_feedback(
+                row["assignment_id"],
+                rating,
+                rng.choice(_DEMO_COMMENTS),
+                now - timedelta(days=rng.randint(0, 20)),
+            )
+
+    # About half of next week's sign-ups are confirmed.
+    rows = store.db.query_all(
+        """
+        SELECT a.assignment_id FROM assignments AS a JOIN shifts AS s ON s.shift_id = a.shift_id
+        WHERE a.status = 'SCHEDULED' AND s.starts_at BETWEEN ? AND ?
+        """,
+        (datetime_to_db(now), datetime_to_db(now + timedelta(days=7))),
+    )
+    for row in rows:
+        if rng.random() < 0.5:
+            store.engagement.confirm(row["assignment_id"], now - timedelta(hours=rng.randint(1, 48)))
+
+    # Most people are happy to be cheered on; a few prefer not to be listed.
+    for index, volunteer in enumerate(active):
+        if index % 4 != 3:
+            store.engagement.set_leaderboard(_saved_id(volunteer.volunteer_id), True)
 
 
 def _create_todays_checkin_shifts(

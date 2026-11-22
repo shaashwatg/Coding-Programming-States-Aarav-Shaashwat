@@ -12,13 +12,23 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QScrollArea, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from servesync.core.i18n import mark, tr, tr_n
 from servesync.models import AccessNeed, AssignmentStatus, Volunteer, VolunteerParticipation, VolunteerStatus
 from servesync.services import Permission
 from servesync.ui.context import AppContext
 from servesync.ui.dialogs.data_dialogs import ImportDialog
+from servesync.ui.dialogs.engagement_dialogs import HourReviewDialog
 from servesync.ui.dialogs.volunteer_dialog import VolunteerDialog
 from servesync.ui.pages.base import Page
 from servesync.ui.widgets.common import (
@@ -33,6 +43,7 @@ from servesync.ui.widgets.common import (
     guarded,
     make_button,
     make_label,
+    set_prop,
 )
 from servesync.ui.widgets.elements import Avatar, FactList, Tag, divider, status_tone
 from servesync.ui.widgets.lists import RowList
@@ -91,7 +102,12 @@ class VolunteerProfileCard(Panel):
         self.action_row.setSpacing(8)
         self.body.addLayout(self.action_row)
 
-    def show_volunteer(self, volunteer: Volunteer, stats: VolunteerParticipation | None) -> None:
+    def show_volunteer(
+        self,
+        volunteer: Volunteer,
+        stats: VolunteerParticipation | None,
+        extra: list[tuple[str, str]] | None = None,
+    ) -> None:
         self.avatar.set_name(volunteer.full_name)
         self.name.setText(volunteer.name_with_pronouns)
         self.tag.set_tag(volunteer.status.label, status_tone(volunteer.status))
@@ -122,6 +138,7 @@ class VolunteerProfileCard(Panel):
             (tr("Usually free"), describe_availability(volunteer)),
             (tr("Service"), describe_participation(stats)),
         ]
+        facts += list(extra or [])
         if volunteer.access_needs:
             facts.append((tr("What helps"), [need.label for need in AccessNeed if need in volunteer.access_needs]))
         if self._show_notes:
@@ -158,9 +175,10 @@ class VolunteersPage(Page):
                     "current. Double-click a person to edit their profile."
                 ),
                 [
+                    self._review_button(),
                     make_button(
                         tr("Import..."), tooltip=tr("Add many volunteers from a CSV file"), on_click=self._import
-                    )
+                    ),
                 ],
             )
         )
@@ -257,6 +275,21 @@ class VolunteersPage(Page):
         self.layout_.addWidget(splitter, 1)
         self._show_selected()
 
+    def _review_button(self) -> QPushButton:
+        self.review_button = make_button(
+            tr("Review logged hours"),
+            tooltip=tr("Approve or decline hours volunteers reported outside scheduled shifts"),
+            on_click=self._review_hours,
+            icon="clock",
+        )
+        self.review_button.setVisible(self.ctx.session.can(Permission.RECORD_ATTENDANCE))
+        return self.review_button
+
+    @guarded
+    def _review_hours(self) -> None:
+        HourReviewDialog(self.ctx, self).exec()
+        self.reload()
+
     def _hours(self, volunteer: Volunteer) -> float:
         stats = self._stats.get(volunteer.volunteer_id or 0)
         return stats.total_hours if stats else 0.0
@@ -282,6 +315,11 @@ class VolunteersPage(Page):
         self.skill_filter.setCurrentIndex(max(self.skill_filter.findData(current_skill), 0))
         self.skill_filter.blockSignals(False)
 
+        waiting = services.engagement.pending_count(session)
+        self.review_button.setText(
+            tr("Review logged hours ({count})", count=waiting) if waiting else tr("Review logged hours")
+        )
+        set_prop(self.review_button, "kind", "secondary" if waiting else None)
         self._stats = {p.volunteer_id: p for p in services.volunteers.participation_all(session)}
         volunteers = services.volunteers.search(
             session,
@@ -305,7 +343,19 @@ class VolunteersPage(Page):
         if volunteer is None:
             return
         stats = self._stats.get(volunteer.volunteer_id or 0)
-        self.card.show_volunteer(volunteer, stats)
+        engagement = self.ctx.services.engagement
+        extra: list[tuple[str, str]] = []
+        if engagement.waiver_text().strip():
+            signature = engagement.waiver_signature(self.ctx.session, volunteer.volunteer_id or 0)
+            extra.append(
+                (
+                    tr("Waiver"),
+                    tr("Signed {day}", day=format_date(signature.signed_at.date()))
+                    if signature
+                    else tr("Not signed yet"),
+                )
+            )
+        self.card.show_volunteer(volunteer, stats, extra)
         status = volunteer.status
         self.approve_button.setVisible(status is not VolunteerStatus.ACTIVE)
         self.approve_button.setText(tr("Approve") if status is VolunteerStatus.APPLICANT else tr("Reactivate"))

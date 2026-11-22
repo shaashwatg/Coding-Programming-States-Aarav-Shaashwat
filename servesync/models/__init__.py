@@ -8,12 +8,21 @@ Import from here so the rest of the program never depends on file layout::
 
 from servesync.models.account import UserAccount
 from servesync.models.assignment import Assignment
+from servesync.models.engagement import (
+    MAX_LOGGED_HOURS,
+    FeedbackSummary,
+    HourLog,
+    LeaderboardEntry,
+    ShiftFeedback,
+    WaiverSignature,
+)
 from servesync.models.enums import (
     AccessNeed,
     ActivityKind,
     AssignmentStatus,
     CredentialKind,
     DayPart,
+    HourLogStatus,
     MessageDuration,
     NoticeKind,
     OpportunityCategory,
@@ -44,6 +53,7 @@ from servesync.models.role import RoleOverview, ShiftRole
 from servesync.models.volunteer import AvailabilitySlot, Certification, Volunteer, access_gaps
 
 __all__ = [
+    "MAX_LOGGED_HOURS",
     "AccessNeed",
     "ActivityItem",
     "ActivityKind",
@@ -57,7 +67,11 @@ __all__ = [
     "CredentialKind",
     "DayPart",
     "DeletionRequest",
+    "FeedbackSummary",
+    "HourLog",
+    "HourLogStatus",
     "IssuedDocument",
+    "LeaderboardEntry",
     "MessageDuration",
     "Notice",
     "NoticeKind",
@@ -70,6 +84,7 @@ __all__ = [
     "ServiceFact",
     "ServiceRecord",
     "Shift",
+    "ShiftFeedback",
     "ShiftOverview",
     "ShiftRole",
     "Theme",
@@ -79,6 +94,7 @@ __all__ = [
     "VolunteerParticipation",
     "VolunteerStatus",
     "WaitlistEntry",
+    "WaiverSignature",
     "Weekday",
     "access_gaps",
 ]

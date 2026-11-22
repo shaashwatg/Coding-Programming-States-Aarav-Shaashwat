@@ -273,12 +273,16 @@ class SettingsPage(Page):
         self.hour_value.setRange(0.01, 500)
         self.hour_value.setPrefix("$")
         self.hour_value.setDecimals(2)
+        self.waiver = QPlainTextEdit()
+        self.waiver.setFixedHeight(120)
+        self.waiver.setPlaceholderText(tr("Leave empty if volunteers don't sign a waiver."))
         self.org_errors = make_label("", "error", wrap=True)
         self.org_errors.hide()
         for label, widget in (
             (tr("Name"), self.org_name),
             (tr("Mission statement"), self.mission),
             (tr("Value of one volunteer hour"), self.hour_value),
+            (tr("Volunteer waiver"), self.waiver),
         ):
             widget.setAccessibleName(label)
             widget.setEnabled(self._admin)
@@ -290,7 +294,8 @@ class SettingsPage(Page):
                 tr(
                     "The value of a volunteer hour turns hours into dollars on the "
                     "dashboard and in reports. Independent Sector's national estimate "
-                    "(April 2026) is $36.14; many states publish their own."
+                    "(April 2026) is $36.14; many states publish their own. Volunteers sign the waiver "
+                    "by typing their name before their first sign-up, then once a year or when you change it."
                 ),
                 "hint",
                 wrap=True,
@@ -374,6 +379,7 @@ class SettingsPage(Page):
         self._show_appearance(settings.appearance(self.ctx.session))
         self.org_name.setText(settings.organization_name())
         self.mission.setPlainText(settings.mission_statement())
+        self.waiver.setPlainText(self.ctx.services.engagement.waiver_text())
         self.hour_value.setValue(settings.volunteer_hour_value())
 
     @guarded
@@ -472,6 +478,7 @@ class SettingsPage(Page):
                 hour_value=self.hour_value.value(),
                 mission=self.mission.toPlainText(),
             )
+            self.ctx.services.engagement.set_waiver_text(self.ctx.session, self.waiver.toPlainText())
         except ValidationError as error:
             self.org_errors.setText("\n".join(error.errors.values()))
             self.org_errors.show()

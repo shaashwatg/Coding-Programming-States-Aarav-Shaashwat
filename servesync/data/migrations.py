@@ -422,6 +422,55 @@ CREATE TABLE deletion_requests (
 CREATE UNIQUE INDEX idx_one_open_request ON deletion_requests (volunteer_id) WHERE status = 'PENDING';
 """
 
+_V10_ENGAGEMENT = """
+-- Service done outside a scheduled shift (an off-site errand, a phone bank from home),
+-- reported by the volunteer and approved or declined by a leader.
+CREATE TABLE hour_logs (
+    log_id         INTEGER PRIMARY KEY,
+    volunteer_id   INTEGER NOT NULL REFERENCES volunteers (volunteer_id) ON DELETE CASCADE,
+    opportunity_id INTEGER REFERENCES opportunities (opportunity_id) ON DELETE SET NULL,
+    served_on      TEXT NOT NULL,
+    hours          REAL NOT NULL CHECK (hours > 0 AND hours <= 24),
+    description    TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 300),
+    status         TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'DECLINED')),
+    submitted_at   TEXT NOT NULL,
+    reviewed_by    TEXT,
+    reviewed_at    TEXT,
+    response       TEXT NOT NULL DEFAULT '' CHECK (length(response) <= 300)
+);
+CREATE INDEX idx_hour_logs_volunteer ON hour_logs (volunteer_id);
+CREATE INDEX idx_hour_logs_status ON hour_logs (status);
+
+-- How a shift went, from the volunteer who served it (one rating per sign-up).
+CREATE TABLE shift_feedback (
+    assignment_id INTEGER PRIMARY KEY REFERENCES assignments (assignment_id) ON DELETE CASCADE,
+    rating        INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment       TEXT NOT NULL DEFAULT '' CHECK (length(comment) <= 500),
+    submitted_at  TEXT NOT NULL
+);
+
+-- The organization's liability waiver, signed by typing one's full name (renewed yearly).
+CREATE TABLE waiver_signatures (
+    signature_id INTEGER PRIMARY KEY,
+    volunteer_id INTEGER NOT NULL REFERENCES volunteers (volunteer_id) ON DELETE CASCADE,
+    signed_name  TEXT NOT NULL CHECK (length(signed_name) BETWEEN 2 AND 120),
+    signed_at    TEXT NOT NULL,
+    waiver_hash  TEXT NOT NULL CHECK (length(waiver_hash) = 16)
+);
+CREATE INDEX idx_waiver_signatures_volunteer ON waiver_signatures (volunteer_id, signed_at);
+
+-- "I'm still coming": a volunteer's confirmation of an upcoming sign-up.
+CREATE TABLE shift_confirmations (
+    assignment_id INTEGER PRIMARY KEY REFERENCES assignments (assignment_id) ON DELETE CASCADE,
+    confirmed_at  TEXT NOT NULL
+);
+
+-- Volunteers who chose to appear on the monthly leaderboard (nobody appears unless they opt in).
+CREATE TABLE leaderboard_optins (
+    volunteer_id INTEGER PRIMARY KEY REFERENCES volunteers (volunteer_id) ON DELETE CASCADE
+);
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "Initial schema", _V1_INITIAL_SCHEMA),
     Migration(2, "Program story videos and mission statement", _V2_STORIES_AND_MISSION),
@@ -432,6 +481,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(7, "Announcements, and kiosk check-in and check-out times", _V7_ANNOUNCEMENTS_AND_CHECK_OUT),
     Migration(8, "Verification codes for service records and certificates", _V8_ISSUED_DOCUMENTS),
     Migration(9, "Change history and privacy requests", _V9_CHANGE_LOG_AND_PRIVACY),
+    Migration(10, "Logged hours, shift feedback, waivers, confirmations, and the leaderboard", _V10_ENGAGEMENT),
 )
 
 LATEST_VERSION: int = MIGRATIONS[-1].version

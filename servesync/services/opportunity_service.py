@@ -70,6 +70,19 @@ class OpportunityService(Service):
         logger.info("Opportunity #%s created by account #%s", saved.opportunity_id, session.account_id)
         return saved
 
+    def duplicate(self, session: Session, opportunity_id: int) -> Opportunity:
+        """
+        Copy a program's details (description, skills, certifications, access, photo-free) into a new
+        Draft called "Copy of ...", so a recurring event can be set up again in seconds.
+        """
+        session.require(Permission.MANAGE_OPPORTUNITIES)
+        original = self._store.opportunities.get(opportunity_id)
+        title = tr("Copy of {title}", title=original.title)
+        if len(title) > 80:
+            title = title[:79].rstrip() + "…"
+        copy = dataclasses.replace(original, opportunity_id=None, status=OpportunityStatus.DRAFT, title=title)
+        return self.create(session, copy)
+
     def update(self, session: Session, opportunity: Opportunity) -> Opportunity:
         """Save edits. Status changes go through :meth:`change_status` so lifecycle rules apply."""
         session.require(Permission.MANAGE_OPPORTUNITIES)

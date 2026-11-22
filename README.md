@@ -491,6 +491,22 @@ Every result in the demo is sample data calculated from attendance.
 | **Change history** | *Settings > Change history* (administrators): who changed what, and when, searchable by name or user and filterable by kind of record | Stored as codes (action, record type, field names), so it reads in either language. It names changed fields but never copies their values, so it isn't a second copy of personal data |
 | **Privacy** | Volunteers: *My profile > Download my data* (a readable JSON file of everything held about them) and *Request deletion*. Administrators complete or decline requests in *Settings* | Someone with no service history is deleted outright. For anyone else, every personal detail is removed (name, contact, birthday reduced to the year, skills, availability, certifications, sign-in, and their name in the change history) but the hours stay, so totals still add up. One open request per person (a database index) |
 
+### Learned from the market (logged hours, feedback, waivers, confirmations, leaderboard)
+
+We compared ServeSync with seven volunteer platforms nonprofits pay for (Digital Cheetah,
+VolunteerHub, Galaxy Digital, Better Impact, Bloomerang Volunteer, Track It Forward, and
+SignUpGenius) and added the features small organizations rely on that ServeSync was missing. The
+full comparison is in [docs/competitive-analysis.md](docs/competitive-analysis.md).
+
+| Feature | Where | Rules |
+|---|---|---|
+| **Logged hours** | Volunteers: *My profile > Log hours*. Coordinators: *Volunteers > Review logged hours* | For service outside a scheduled shift. Up to 12 hours, already happened, with a description. Volunteers can withdraw a report until it's reviewed; declining needs a reason the volunteer sees; nobody reviews their own. Approved hours count toward the hour goal and the leaderboard. Hours a coordinator enters are approved at once |
+| **Shift feedback** | Volunteer Home asks "How did it go?" after a shift; *Programs* shows each program's average and every comment | 1 to 5 plus an optional comment, only from the person who served, for shifts in the last 30 days. Rating again replaces the earlier rating |
+| **Liability waiver** | Administrators paste it in *Settings*; volunteers sign before their first sign-up; status on every profile | Signed by typing one's full name (any case or spacing). Required only when volunteers sign *themselves* up, so a coordinator can still schedule someone by phone. Renews after 365 days or whenever the wording changes (a fingerprint of the text is stored with each signature) |
+| **Confirmations** | Volunteer Home: *Confirm I'm coming*; the shift roster shows *Confirmed* or *Not yet* | Only your own upcoming sign-up, in the 7 days before it starts |
+| **Leaderboard** | Volunteer Home: *Top volunteers this month*; opt in or out in *My profile* | Nobody appears unless they choose to; shown as first name and last initial; active volunteers only; shift hours plus approved logged hours this month |
+| **Duplicate program** | *Programs > Duplicate* | Copies every detail into a new Draft named "Copy of ..." so a repeat event takes seconds |
+
 ### Staffing Studio (look ahead, then act)
 
 Smart Match answers "who is best for this shift?" Staffing Studio answers the coordinator's bigger

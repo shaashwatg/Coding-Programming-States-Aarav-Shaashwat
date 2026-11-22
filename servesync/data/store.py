@@ -34,6 +34,7 @@ from servesync.data.repositories import (
     VolunteerRepository,
     WaitlistRepository,
 )
+from servesync.data.repositories.engagement_repository import EngagementRepository
 
 
 class DataStore:
@@ -56,6 +57,7 @@ class DataStore:
         self.documents = DocumentRepository(db)
         self.changes = ChangeLogRepository(db)
         self.deletion_requests = DeletionRequestRepository(db)
+        self.engagement = EngagementRepository(db)
 
     @classmethod
     def open(cls, path: Path | str) -> DataStore:

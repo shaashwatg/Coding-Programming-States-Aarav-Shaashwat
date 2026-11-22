@@ -41,6 +41,7 @@ from servesync.services.rules import (
     role_problems,
     signup_blockers,
     waitlist_blockers,
+    waiver_is_current,
 )
 from servesync.services.session import Permission, Session
 
@@ -77,11 +78,25 @@ class SchedulingService(Service):
         cancelled sign-up is reused, so the history stays one row per person per shift.
         """
         session.require_self_or(Permission.MANAGE_SCHEDULE, volunteer_id)
+        if session.is_self(volunteer_id):
+            self._require_waiver(volunteer_id)
         with self._store.transaction():  # write lock held from check to insert
             saved = self._sign_up_locked(shift_id, volunteer_id, role_id)
             self._log(session.username, "ADDED", "SIGN_UP", saved.assignment_id, self._signup_label(saved))
         logger.info("Volunteer #%s signed up for shift #%s by account #%s", volunteer_id, shift_id, session.account_id)
         return saved
+
+    def _require_waiver(self, volunteer_id: int) -> None:
+        """Volunteers signing themselves up must have signed the organization's current waiver."""
+        text = self._store.settings.waiver_text()
+        signature = self._store.engagement.latest_signature(volunteer_id)
+        if not waiver_is_current(
+            signature.signed_at if signature else None,
+            signature.waiver_hash if signature else "",
+            text,
+            self._clock.now(),
+        ):
+            raise BusinessRuleError(tr("Please sign the volunteer waiver before signing up for a shift."))
 
     def cancel(self, session: Session, assignment_id: int) -> Assignment:
         """Cancel an upcoming sign-up. The spot goes to the next person waiting, if anyone."""

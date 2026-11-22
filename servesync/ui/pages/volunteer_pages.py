@@ -20,12 +20,29 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLineEdit, QSplitter, QVBoxLayout, QWidget
 
 from servesync.core.i18n import mark, tr, tr_n
-from servesync.models import Announcement, AssignmentStatus, Notice, OpportunityCategory, ServiceRecord, ShiftOverview
+from servesync.models import (
+    Announcement,
+    AssignmentStatus,
+    HourLog,
+    HourLogStatus,
+    Notice,
+    OpportunityCategory,
+    ServiceRecord,
+    ShiftOverview,
+)
 from servesync.ui import assets
 from servesync.ui.context import AppContext
 from servesync.ui.dialogs.auth_dialogs import ChangePasswordDialog
 from servesync.ui.dialogs.coordination_dialogs import save_calendar_file
 from servesync.ui.dialogs.data_dialogs import MyPrivacyPanel
+from servesync.ui.dialogs.engagement_dialogs import (
+    LOG_TONES,
+    FeedbackDialog,
+    LogHoursDialog,
+    WaiverDialog,
+    describe_log,
+    ensure_waiver,
+)
 from servesync.ui.dialogs.goal_dialog import HourGoalPanel
 from servesync.ui.dialogs.volunteer_dialog import VolunteerDialog
 from servesync.ui.pages.base import Page
@@ -39,6 +56,7 @@ from servesync.ui.widgets.common import (
     add_search_icon,
     clear_layout,
     confirm,
+    format_date,
     format_hours,
     format_money,
     format_when,
@@ -47,6 +65,7 @@ from servesync.ui.widgets.common import (
     make_label,
 )
 from servesync.ui.widgets.elements import NEUTRAL, SUCCESS, status_tone
+from servesync.ui.widgets.lists import RowList
 from servesync.ui.widgets.shift_panel import ShiftInfoPanel, scrollable
 from servesync.ui.widgets.table import ICON, TAG, Column, RecordTable
 from servesync.ui.widgets.visuals import Callout, FactorLegend, FeaturedBanner, MatchCard, UpdatesPanel
@@ -66,6 +85,12 @@ class HomePage(Page):
         self.layout_.addWidget(self.header)
         self.updates = UpdatesPanel()
         self.layout_.addWidget(self.updates)
+        # After a shift: "How did it go?" (one at a time, newest first; hidden when there's nothing to rate).
+        self.feedback = Callout("message-square")
+        self.feedback_button = make_button(tr("Rate this shift"), kind="secondary", on_click=self._rate)
+        self.feedback.set_action(self.feedback_button)
+        self.layout_.addWidget(self.feedback)
+        self._to_rate: ServiceRecord | None = None
         self.mission = make_label("", "mission", wrap=True)
         self.layout_.addWidget(self.mission)
         self.strip = ImpactStrip(4, STRIP_ICONS)
@@ -88,6 +113,12 @@ class HomePage(Page):
                     secondary=lambda r: format_when(r.starts_at, r.ends_at),
                     sort=lambda r: r.starts_at,
                 ),
+                Column(
+                    tr("Confirmed"),
+                    lambda r: tr("Confirmed") if r.assignment.assignment_id in self._confirmed else tr("Not yet"),
+                    kind=TAG,
+                    tone=lambda r: SUCCESS if r.assignment.assignment_id in self._confirmed else NEUTRAL,
+                ),
             ],
             empty_message=tr("Nothing scheduled yet. Choose Find a shift (top right) to sign up."),
             accessible_name=tr("Your upcoming shifts"),
@@ -96,8 +127,26 @@ class HomePage(Page):
         upcoming.body.addWidget(self.upcoming)
         self.cancel_button = make_button(tr("Cancel sign-up"), on_click=self._cancel)
         self.calendar_button = make_button(tr("Add to calendar"), on_click=self._add_to_calendar, icon="calendar-plus")
-        upcoming.add_row(self.calendar_button, self.cancel_button, top=4)
-        grid.addWidget(upcoming, 0, 0, Qt.AlignmentFlag.AlignTop)
+        self.confirm_button = make_button(
+            tr("Confirm I'm coming"), kind="secondary", on_click=self._confirm_coming, icon="check"
+        )
+        self.confirm_button.setToolTip(tr("Let the coordinator know you'll be there (in the week before a shift)"))
+        upcoming.add_row(self.confirm_button, self.calendar_button, self.cancel_button, top=4)
+        self.upcoming.selection_changed.connect(lambda _r: self._update_confirm())
+        left = QVBoxLayout()
+        left.setSpacing(16)
+        left.addWidget(upcoming)
+        self.leaders = Panel(
+            tr("Top volunteers this month"),
+            flush=True,
+            subtitle=tr("Only people who chose to be shown. Turn it on or off in My profile."),
+        )
+        self.leaderboard = RowList(tr("Top volunteers this month"), interactive=False, title_weight=500)
+        self.leaders.body.addWidget(self.leaderboard)
+        left.addWidget(self.leaders)
+        left.addStretch(1)
+        grid.addLayout(left, 0, 0)
+        self._confirmed: set[int] = set()
 
         picks = Panel(
             tr("Recommended for you"),
@@ -178,8 +227,43 @@ class HomePage(Page):
                 ]
             )
 
+        engagement = services.engagement
+        self._confirmed = engagement.confirmed([r.assignment.assignment_id or 0 for r in summary.upcoming])
         self.upcoming.set_records(list(summary.upcoming), keep_selection=lambda r: r.assignment.assignment_id)
         self.cancel_button.setEnabled(bool(summary.upcoming))
+        self._update_confirm()
+
+        waiting = engagement.awaiting_feedback(session, volunteer_id)
+        self._to_rate = waiting[0] if waiting else None
+        self.feedback.setVisible(self._to_rate is not None)
+        if self._to_rate is not None:
+            self.feedback.set_text(
+                tr("How did it go at {title}?", title=self._to_rate.opportunity_title),
+                tr(
+                    "You served on {when}. A quick rating helps the coordinators make every shift better.",
+                    when=format_when(self._to_rate.starts_at),
+                ),
+            )
+
+        self.leaderboard.clear()
+        board = engagement.leaderboard(session)
+        if not board:
+            self.leaderboard.set_empty(tr("No one is on the board yet this month."))
+        for entry in board:
+            you = entry.volunteer_id == volunteer_id
+            self.leaderboard.add_row(
+                tr("{name} (you)", name=entry.display_name) if you else entry.display_name,
+                avatar=entry.display_name,
+                trailing=format_hours(entry.hours),
+                text=tr(
+                    "Number {rank}: {name}, {hours}",
+                    rank=entry.rank,
+                    name=entry.display_name,
+                    hours=format_hours(entry.hours),
+                ),
+            )
+        self.leaderboard.fit_contents(maximum=320)
+        self.leaders.setVisible(not simple)
 
         clear_layout(self.picks)
         matches = services.matching.recommend_shifts(session, volunteer_id, limit=3)
@@ -206,8 +290,28 @@ class HomePage(Page):
 
     @guarded
     def _sign_up(self, shift_id: int, title: str) -> None:
+        if not ensure_waiver(self.ctx, self):
+            return
         self.ctx.services.scheduling.sign_up(self.ctx.session, shift_id, self.ctx.session.volunteer_id or 0)
         self.ctx.changed(tr("You're signed up for {title}. Thank you!", title=title))
+
+    def _update_confirm(self) -> None:
+        record = self.upcoming.selected()
+        self.confirm_button.setEnabled(record is not None and record.assignment.assignment_id not in self._confirmed)
+
+    @guarded
+    def _confirm_coming(self) -> None:
+        record = self.upcoming.selected()
+        if record is None:
+            self.ctx.events.status_message.emit(tr("Select a shift first."))
+            return
+        self.ctx.services.engagement.confirm_signup(self.ctx.session, record.assignment.assignment_id or 0)
+        self.ctx.changed(tr("Thanks! The coordinator knows you're coming to {title}.", title=record.opportunity_title))
+
+    @guarded
+    def _rate(self) -> None:
+        if self._to_rate is not None and FeedbackDialog(self.ctx, self._to_rate, self).exec():
+            self.ctx.changed(tr("Thanks for your feedback!"))
 
     @guarded
     def _add_to_calendar(self) -> None:
@@ -403,7 +507,7 @@ class ProfilePage(Page):
     icon_name = "user-round"
 
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__(ctx)
+        super().__init__(ctx, scrollable=True)
         self.layout_.addWidget(
             PageHeader(
                 tr("My profile"),
@@ -453,11 +557,43 @@ class ProfilePage(Page):
             accessible_name=tr("My service history"),
             descending=True,
         )
+        self.history.setMinimumHeight(300)
         history.body.addWidget(self.history, 1)
-        row.addWidget(history, 3)
-        self.layout_.addLayout(row, 1)
+        right = QVBoxLayout()
+        right.setSpacing(16)
+        right.addWidget(history, 1)
+
+        logged = Panel(
+            tr("Hours outside scheduled shifts"),
+            flush=True,
+            subtitle=tr("Did an errand or worked from home? Log it, and a coordinator will review it."),
+        )
+        self.log_button = make_button(tr("Log hours..."), kind="secondary", on_click=self._log_hours, icon="plus")
+        logged.add_action(self.log_button)
+        self.logs = RowList(tr("Hours outside scheduled shifts"))
+        logged.body.addWidget(self.logs)
+        self.withdraw_button = make_button(tr("Withdraw"), on_click=self._withdraw)
+        self.withdraw_button.setToolTip(tr("Take back hours that are still waiting for review"))
+        logged.add_row(self.withdraw_button, top=4)
+        self.logs.itemSelectionChanged.connect(self._update_withdraw)
+        right.addWidget(logged)
+        row.addLayout(right, 3)
+        self.layout_.addLayout(row)
+
+        choices = Panel(tr("Waiver and recognition"))
+        self.waiver_status = make_label("", wrap=True)
+        self.waiver_button = make_button(tr("Read and sign the waiver"), on_click=self._sign_waiver)
+        waiver_row = QHBoxLayout()
+        waiver_row.addWidget(self.waiver_status, 1)
+        waiver_row.addWidget(self.waiver_button)
+        choices.body.addLayout(waiver_row)
+        self.show_on_board = QCheckBox(tr("Show me on the monthly leaderboard (first name and last initial only)"))
+        self.show_on_board.toggled.connect(self._toggle_board)
+        choices.body.addWidget(self.show_on_board)
+        self.layout_.addWidget(choices)
         self.privacy = MyPrivacyPanel(ctx)
         self.layout_.addWidget(self.privacy)
+        self.layout_.addStretch(1)
 
     def refresh(self) -> None:
         services, session = self.ctx.services, self.ctx.session
@@ -467,6 +603,71 @@ class ProfilePage(Page):
             services.volunteers.get(session, volunteer_id), services.volunteers.participation(session, volunteer_id)
         )
         self.history.set_records(services.volunteers.history(session, volunteer_id))
+        engagement = services.engagement
+        self.logs.clear()
+        logs = engagement.hour_logs(session, volunteer_id)
+        if not logs:
+            self.logs.set_empty(tr("Nothing logged yet."))
+        for log in logs:
+            title, details = describe_log(log)
+            self.logs.add_row(
+                title,
+                details,
+                icon="clock",
+                trailing=log.status.label,
+                trailing_tone=LOG_TONES[log.status.value],
+                data=log,
+            )
+        self.logs.fit_contents(maximum=300)
+        self._update_withdraw()
+
+        uses_waiver = bool(engagement.waiver_text().strip())
+        signature = engagement.waiver_signature(session, volunteer_id) if uses_waiver else None
+        if not uses_waiver:
+            self.waiver_status.setText(tr("This organization doesn't use a volunteer waiver."))
+        elif signature is not None:
+            self.waiver_status.setText(
+                tr("You signed the volunteer waiver on {day}.", day=format_date(signature.signed_at.date()))
+            )
+        else:
+            self.waiver_status.setText(tr("Please sign the volunteer waiver before your next sign-up."))
+        self.waiver_button.setVisible(uses_waiver and signature is None)
+        self.show_on_board.blockSignals(True)
+        self.show_on_board.setChecked(engagement.on_leaderboard(session, volunteer_id))
+        self.show_on_board.blockSignals(False)
+
+    def _selected_log(self) -> HourLog | None:
+        item = self.logs.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item is not None and item.isSelected() else None
+        return data if isinstance(data, HourLog) else None
+
+    def _update_withdraw(self) -> None:
+        log = self._selected_log()
+        self.withdraw_button.setEnabled(log is not None and log.status is HourLogStatus.PENDING)
+
+    @guarded
+    def _log_hours(self) -> None:
+        if LogHoursDialog(self.ctx, self).exec():
+            self.ctx.changed(tr("Sent! A coordinator will review your hours."))
+
+    @guarded
+    def _withdraw(self) -> None:
+        log = self._selected_log()
+        if log is not None:
+            self.ctx.services.engagement.withdraw_log(self.ctx.session, log.log_id or 0)
+            self.ctx.changed(tr("Your logged hours were withdrawn."))
+
+    @guarded
+    def _sign_waiver(self) -> None:
+        if WaiverDialog(self.ctx, self).exec():
+            self.ctx.changed(tr("Thanks for signing the waiver."))
+
+    @guarded
+    def _toggle_board(self, show: bool) -> None:
+        self.ctx.services.engagement.set_on_leaderboard(self.ctx.session, self.ctx.session.volunteer_id or 0, show)
+        self.ctx.changed(
+            tr("You'll appear on the monthly leaderboard.") if show else tr("You won't appear on the leaderboard.")
+        )
 
     @guarded
     def _edit(self) -> None:

@@ -43,6 +43,7 @@ def _parse_hour_value(raw: object) -> float:
 class SettingKey(str, Enum):
     ORGANIZATION_NAME = "organization_name"
     MISSION_STATEMENT = "mission_statement"
+    WAIVER_TEXT = "waiver_text"
     VOLUNTEER_HOUR_VALUE = "volunteer_hour_value"
     FONT_SCALE = "ui_font_scale"
     THEME = "ui_theme"
@@ -93,6 +94,17 @@ class SettingsRepository(Repository):
             "mission_statement", clean_text, mission, tr("Mission statement"), max_length=300, required=False
         )
         self._set(SettingKey.MISSION_STATEMENT, cleaned)
+        return cleaned
+
+    def waiver_text(self) -> str:
+        """The volunteer liability waiver (empty when the organization doesn't use one)."""
+        return self._get(SettingKey.WAIVER_TEXT) or ""
+
+    def set_waiver_text(self, text: str) -> str:
+        cleaned = validate_field(
+            "waiver_text", clean_text, text, tr("Volunteer waiver"), max_length=3000, required=False, multiline=True
+        )
+        self._set(SettingKey.WAIVER_TEXT, cleaned)
         return cleaned
 
     def volunteer_hour_value(self) -> float:

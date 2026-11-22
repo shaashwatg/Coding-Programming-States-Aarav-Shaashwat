@@ -119,6 +119,14 @@ class AssignmentStatus(DisplayEnum):
         return self is not AssignmentStatus.CANCELLED
 
 
+class HourLogStatus(DisplayEnum):
+    """Where a volunteer's self-reported hours stand."""
+
+    PENDING = "PENDING"  # waiting for a leader to review
+    APPROVED = "APPROVED"  # counts toward the volunteer's total
+    DECLINED = "DECLINED"  # not counted; the leader gave a reason
+
+
 class UserRole(DisplayEnum):
     """Who is signed in — decides which screens and actions are available."""
 

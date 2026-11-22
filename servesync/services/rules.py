@@ -17,6 +17,7 @@ from types import MappingProxyType
 
 from servesync.core.errors import BusinessRuleError, ValidationError
 from servesync.core.i18n import tr, tr_n
+from servesync.core.security import waiver_fingerprint
 from servesync.core.validators import calculate_age
 from servesync.models import (
     AccessNeed,
@@ -321,12 +322,21 @@ def school_year_start(today: date) -> date:
     return date(today.year if today.month >= 8 else today.year - 1, 8, 1)
 
 
-def hour_goal_progress(volunteer: Volunteer, records: Iterable[ServiceRecord], today: date) -> HourGoalProgress | None:
-    """Progress toward a volunteer's goal (pure: facts in, answer out), or None if no goal is set."""
+def hour_goal_progress(
+    volunteer: Volunteer,
+    records: Iterable[ServiceRecord],
+    today: date,
+    logged: Iterable[tuple[date, float]] = (),
+) -> HourGoalProgress | None:
+    """
+    Progress toward a volunteer's goal (pure: facts in, answer out), or None if no goal is set.
+    ``logged`` holds approved hours served outside a shift, as (day, hours) pairs.
+    """
     if volunteer.hour_goal is None or volunteer.hour_goal_due is None:
         return None
     start = school_year_start(today)
     served = sum(r.assignment.counted_hours for r in records if start <= r.starts_at.date() <= volunteer.hour_goal_due)
+    served += sum(hours for day, hours in logged if start <= day <= volunteer.hour_goal_due)
     span = max((volunteer.hour_goal_due - start).days, 1)
     elapsed = min(max((today - start).days, 0), span)
     return HourGoalProgress(
@@ -381,3 +391,33 @@ def hours_from_times(shift_start: datetime, shift_end: datetime, checked_in: dat
     end = min(checked_out, shift_end)
     worked = max((end - start).total_seconds() / 3600, 0.0)
     return max(round(worked / HOURS_STEP) * HOURS_STEP, HOURS_STEP)
+
+
+# ------------------------------------------------------------------ waivers
+
+#: A signed waiver is good for a year; after that, volunteers sign again.
+WAIVER_VALID_DAYS = 365
+
+
+def waiver_is_current(signed_at: datetime | None, signed_hash: str, text: str, now: datetime) -> bool:
+    """True when the organization uses no waiver, or this signature covers today's wording and is under a year old."""
+    if not text.strip():
+        return True
+    if signed_at is None:
+        return False
+    return signed_hash == waiver_fingerprint(text) and now - signed_at <= timedelta(days=WAIVER_VALID_DAYS)
+
+
+def signature_matches(typed: str, names: Iterable[str]) -> bool:
+    """A typed signature counts when it is one of the person's names (ignoring case and extra spaces)."""
+
+    def normal(value: str) -> str:
+        return " ".join(value.casefold().split())
+
+    return normal(typed) in {normal(name) for name in names}
+
+
+#: Feedback is asked for shifts served in the last few weeks (older ones are hard to remember).
+FEEDBACK_WINDOW_DAYS = 30
+#: Volunteers can confirm a sign-up this many days ahead.
+CONFIRM_WINDOW_DAYS = 7

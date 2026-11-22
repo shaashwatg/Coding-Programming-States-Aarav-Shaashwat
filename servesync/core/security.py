@@ -75,3 +75,8 @@ def needs_rehash(encoded: str, *, iterations: int = DEFAULT_ITERATIONS) -> bool:
         return int(parts[1]) < iterations
     except ValueError:
         return True
+
+
+def waiver_fingerprint(text: str) -> str:
+    """A short fingerprint of a waiver's wording (spacing ignored), so a changed waiver needs a new signature."""
+    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:16]

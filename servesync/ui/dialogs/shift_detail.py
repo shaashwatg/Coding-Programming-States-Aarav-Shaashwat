@@ -48,7 +48,7 @@ from servesync.ui.widgets.common import (
     make_label,
     set_prop,
 )
-from servesync.ui.widgets.elements import status_tone
+from servesync.ui.widgets.elements import NEUTRAL, SUCCESS, status_tone
 from servesync.ui.widgets.table import PERSON, TAG, Column, RecordTable
 from servesync.ui.widgets.visuals import FactorLegend, MatchCard
 
@@ -100,6 +100,7 @@ class VolunteerPickerDialog(QDialog):
         super().__init__(parent)
         self._ctx = ctx
         self._shift_id = shift_id
+        self._confirmed: set[int] = set()
         self._walk_in = walk_in
         self.volunteer_id: int | None = None
         self.setWindowTitle(tr("Record a walk-in") if walk_in else tr("Sign up a volunteer"))
@@ -271,6 +272,13 @@ class ShiftDetailDialog(QDialog):
                     sort=lambda e: e.assignment.counted_hours,
                     align_right=True,
                 ),
+                Column(
+                    tr("Confirmed"),
+                    lambda e: self._confirmation(e),
+                    kind=TAG,
+                    tone=lambda e: SUCCESS if e.assignment.assignment_id in self._confirmed else NEUTRAL,
+                    tooltip=lambda e: tr("Volunteers confirm in the week before a shift."),
+                ),
                 Column(tr("Phone"), lambda e: e.display_phone, muted=True),
             ],
             empty_message=tr("Nobody has signed up yet. Use Smart Match or Sign up a volunteer to fill this shift."),
@@ -357,6 +365,12 @@ class ShiftDetailDialog(QDialog):
 
     # ------------------------------------------------------------- refreshing
 
+    def _confirmation(self, entry: RosterEntry) -> str:
+        """'Confirmed' for sign-ups the volunteer confirmed; blank for anything not upcoming."""
+        if entry.assignment.status is not AssignmentStatus.SCHEDULED:
+            return ""
+        return tr("Confirmed") if entry.assignment.assignment_id in self._confirmed else tr("Not yet")
+
     def _refresh(self) -> None:
         services, session = self._ctx.services, self._ctx.session
         overview = services.opportunities.shift_overview(session, self._shift_id)
@@ -398,8 +412,10 @@ class ShiftDetailDialog(QDialog):
                 ),
             )
         )
+        entries = services.attendance.roster(session, self._shift_id, include_cancelled=True)
+        self._confirmed = services.engagement.confirmed([e.assignment.assignment_id or 0 for e in entries])
         self.roster.set_records(
-            services.attendance.roster(session, self._shift_id, include_cancelled=True),
+            entries,
             keep_selection=lambda e: e.assignment.assignment_id,
         )
         waiting = services.scheduling.waitlist(session, self._shift_id)

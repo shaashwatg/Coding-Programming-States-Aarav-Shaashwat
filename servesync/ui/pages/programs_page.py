@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from servesync.core.i18n import mark, tr, tr_n
 from servesync.models import Opportunity, OpportunityStatus, ShiftOverview
@@ -17,6 +17,7 @@ from servesync.services import Permission
 from servesync.ui import assets
 from servesync.ui.context import AppContext
 from servesync.ui.dialogs.coordination_dialogs import AnnounceDialog
+from servesync.ui.dialogs.engagement_dialogs import ProgramFeedbackDialog, describe_rating
 from servesync.ui.dialogs.program_dialogs import OpportunityDialog, ShiftDialog
 from servesync.ui.dialogs.shift_detail import open_shift
 from servesync.ui.pages.base import Page
@@ -132,6 +133,10 @@ class ProgramsPage(Page):
         )
         self.story_button.setToolTip(tr("Opens in your web browser"))
         text.addWidget(self.story_button)
+        self.feedback_button = make_button(
+            tr("Read volunteer feedback"), kind="link", on_click=self._read_feedback, icon="message-square"
+        )
+        text.addWidget(self.feedback_button)
         text.addStretch(1)
         top.addLayout(text, 1)
         detail.body.addLayout(top)
@@ -140,12 +145,22 @@ class ProgramsPage(Page):
         self.edit_button = make_button(tr("Edit program"), on_click=self._edit_program, icon="pencil")
         self.publish_button = make_button(tr("Publish"), kind="secondary", on_click=self._publish)
         self.close_button = make_button(tr("Close program"), on_click=self._close)
+        self.duplicate_button = make_button(tr("Duplicate"), on_click=self._duplicate, icon="copy")
+        self.duplicate_button.setToolTip(tr("Make a draft copy to set up a repeat event quickly"))
         self.announce_button = make_button(tr("Announce..."), on_click=self._announce, icon="megaphone")
         self.announce_button.setToolTip(tr("Post a note for everyone signed up for this program"))
-        for button in (self.edit_button, self.publish_button, self.close_button, self.announce_button):
+        for button in (
+            self.edit_button,
+            self.publish_button,
+            self.close_button,
+            self.duplicate_button,
+            self.announce_button,
+        ):
             lifecycle.addWidget(button)
         lifecycle.addStretch(1)
         detail.body.addLayout(lifecycle)
+        # The details keep their natural height; the shift list below takes whatever is left.
+        detail.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         right_column.addWidget(detail)
 
         shifts = Panel(tr("Shifts"), flush=True)
@@ -225,9 +240,10 @@ class ProgramsPage(Page):
         program = self.programs.selected()
         services, session = self.ctx.services, self.ctx.session
         enabled = program is not None
-        for widget in (self.edit_button, self.add_shift_button):
+        for widget in (self.edit_button, self.add_shift_button, self.duplicate_button):
             widget.setEnabled(enabled)
         if program is None:
+            self.feedback_button.hide()
             self.program_title.setText(tr("No program selected"))
             self.program_status.set_tag("")
             self.program_meta.setText("")
@@ -243,16 +259,18 @@ class ProgramsPage(Page):
         )
         self.program_title.setText(program.title)
         self.program_status.set_tag(program.status.label, status_tone(program.status))
+        rating = self.ctx.services.engagement.feedback_summary(self.ctx.session, program.opportunity_id)
         needed = sorted(program.required_skills, key=str.casefold)
         self.program_facts.set_facts(
             [
-                (tr("Program area"), program.category.label),
                 (tr("Location"), program.location),
                 (tr("Coordinator"), program.coordinator_name),
                 (tr("Ages"), tr("{min_age} and up", min_age=program.min_age)),
                 (tr("Helpful skills"), needed or tr("None needed")),
+                (tr("Volunteer rating"), describe_rating(rating.count, rating.average)),
             ]
         )
+        self.feedback_button.setVisible(rating.has_ratings)
         skills = ", ".join(needed) or "none"
         self.program_meta.setText(
             tr(
@@ -330,6 +348,24 @@ class ProgramsPage(Page):
         dialog = OpportunityDialog(self.ctx, program, self)
         if dialog.exec() and dialog.saved is not None:
             self.ctx.changed(tr("Saved {title}.", title=dialog.saved.title))
+
+    @guarded
+    def _duplicate(self) -> None:
+        program = self.programs.selected()
+        if program is None:
+            return
+        copy = self.ctx.services.opportunities.duplicate(self.ctx.session, program.opportunity_id or 0)
+        self.ctx.changed(tr("Made a draft copy: {title}. Edit it, add shifts, then publish.", title=copy.title))
+        for row, record in enumerate(self.programs.records()):
+            if record.opportunity_id == copy.opportunity_id:
+                self.programs.select_source_row(row)
+                break
+
+    @guarded
+    def _read_feedback(self) -> None:
+        program = self.programs.selected()
+        if program is not None:
+            ProgramFeedbackDialog(self.ctx, program.opportunity_id or 0, program.title, self).exec()
 
     @guarded
     def _announce(self) -> None:
