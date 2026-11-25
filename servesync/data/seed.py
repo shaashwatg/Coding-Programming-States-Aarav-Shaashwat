@@ -41,6 +41,7 @@ from servesync.models import (
     Certification,
     CredentialKind,
     DayPart,
+    GroupSignup,
     HourLog,
     HourLogStatus,
     NoticeKind,
@@ -1187,6 +1188,41 @@ def _add_engagement(store: DataStore, rng: random.Random, volunteers: list[Volun
     for row in rows:
         if rng.random() < 0.5:
             store.engagement.confirm(row["assignment_id"], now - timedelta(hours=rng.randint(1, 48)))
+
+    # Two groups that volunteer together: one coming up, one that already served.
+    groups = (
+        ("Lakeside High Key Club", "Dana Wells", "dana.wells@example.org", 4, False),
+        ("Northshore Tech volunteer team", "Sam Okafor", "sam.okafor@example.com", 3, True),
+    )
+    for name, contact, email, size, past in groups:
+        spot = store.db.query_one(
+            f"""
+            SELECT s.shift_id, s.starts_at, s.ends_at FROM shifts AS s
+            JOIN shift_fill AS f ON f.shift_id = s.shift_id
+            JOIN opportunities AS o ON o.opportunity_id = s.opportunity_id
+            WHERE o.status = 'OPEN' AND s.capacity - f.filled >= ? AND s.starts_at {"<" if past else ">"} ?
+            ORDER BY s.starts_at {"DESC" if past else ""} LIMIT 1
+            """,
+            (size + 2, datetime_to_db(now + (timedelta(0) if past else timedelta(days=3)))),
+        )
+        if spot is None:
+            continue
+        roles = store.shifts.roles(spot["shift_id"])
+        role = max(roles, key=lambda r: r.open_spots)
+        group = store.engagement.add_group(
+            GroupSignup(
+                shift_id=spot["shift_id"],
+                role_id=role.role.role_id,
+                group_name=name,
+                contact_name=contact,
+                contact_email=email,
+                size=size,
+                signed_up_at=now - timedelta(days=10),
+            )
+        )
+        if past:
+            shift = store.shifts.get(spot["shift_id"])
+            store.engagement.set_group_status(group.group_id or 0, AssignmentStatus.ATTENDED, shift.duration_hours)
 
     # Most people are happy to be cheered on; a few prefer not to be listed.
     for index, volunteer in enumerate(active):

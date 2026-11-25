@@ -471,6 +471,35 @@ CREATE TABLE leaderboard_optins (
 );
 """
 
+_V11_GROUPS = """
+-- A group that volunteers together (a company team, a youth group, a club), signed up
+-- as one entry with a head count. Its people hold spots like individual sign-ups do.
+CREATE TABLE group_signups (
+    group_id      INTEGER PRIMARY KEY,
+    shift_id      INTEGER NOT NULL REFERENCES shifts (shift_id) ON DELETE CASCADE,
+    role_id       INTEGER REFERENCES shift_roles (role_id) ON DELETE SET NULL,
+    group_name    TEXT NOT NULL CHECK (length(group_name) BETWEEN 1 AND 80),
+    contact_name  TEXT NOT NULL CHECK (length(contact_name) BETWEEN 1 AND 80),
+    contact_email TEXT NOT NULL,
+    contact_phone TEXT NOT NULL DEFAULT '',
+    size          INTEGER NOT NULL CHECK (size BETWEEN 2 AND 50),
+    status        TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'ATTENDED', 'CANCELLED')),
+    hours_each    REAL CHECK (hours_each IS NULL OR (hours_each > 0 AND hours_each <= 24)),
+    signed_up_at  TEXT NOT NULL
+);
+CREATE INDEX idx_group_signups_shift ON group_signups (shift_id);
+
+-- Spots held now count group members as well as individual sign-ups.
+DROP VIEW shift_fill;
+CREATE VIEW shift_fill AS
+SELECT s.shift_id,
+       s.capacity,
+       (SELECT COUNT(*) FROM assignments AS a WHERE a.shift_id = s.shift_id AND a.status <> 'CANCELLED')
+     + (SELECT COALESCE(SUM(g.size), 0) FROM group_signups AS g
+        WHERE g.shift_id = s.shift_id AND g.status <> 'CANCELLED') AS filled
+FROM shifts AS s;
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "Initial schema", _V1_INITIAL_SCHEMA),
     Migration(2, "Program story videos and mission statement", _V2_STORIES_AND_MISSION),
@@ -482,6 +511,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(8, "Verification codes for service records and certificates", _V8_ISSUED_DOCUMENTS),
     Migration(9, "Change history and privacy requests", _V9_CHANGE_LOG_AND_PRIVACY),
     Migration(10, "Logged hours, shift feedback, waivers, confirmations, and the leaderboard", _V10_ENGAGEMENT),
+    Migration(11, "Group sign-ups", _V11_GROUPS),
 )
 
 LATEST_VERSION: int = MIGRATIONS[-1].version

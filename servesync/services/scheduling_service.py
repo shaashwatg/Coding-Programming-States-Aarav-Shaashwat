@@ -21,10 +21,12 @@ import logging
 from collections.abc import Iterable, Sequence
 
 from servesync.core.errors import BusinessRuleError
-from servesync.core.i18n import tr
+from servesync.core.i18n import tr, tr_n
+from servesync.core.validators import parse_hours
 from servesync.models import (
     Assignment,
     AssignmentStatus,
+    GroupSignup,
     Notice,
     NoticeKind,
     RoleOverview,
@@ -223,6 +225,92 @@ class SchedulingService(Service):
     def fill_from_waitlists(self, shift_ids: Iterable[int]) -> None:
         for shift_id in sorted(set(shift_ids)):
             self.fill_from_waitlist(shift_id)
+
+    # --------------------------------------------------------------- groups
+
+    def add_group(
+        self,
+        session: Session,
+        shift_id: int,
+        *,
+        group_name: str,
+        contact_name: str,
+        contact_email: str,
+        size: object,
+        contact_phone: str = "",
+        role_id: int | None = None,
+    ) -> GroupSignup:
+        """
+        Sign up a group that volunteers together (a company team, a youth group) as one entry.
+        Its members hold spots like individual sign-ups, so the whole group must fit in one role.
+        """
+        session.require(Permission.MANAGE_SCHEDULE)
+        group = GroupSignup(
+            shift_id=shift_id,
+            group_name=group_name,
+            contact_name=contact_name,
+            contact_email=contact_email,
+            contact_phone=contact_phone,
+            size=size,  # type: ignore[arg-type]  # validated by GroupSignup
+            signed_up_at=self._clock.now(),
+        )
+        with self._store.transaction():
+            overview = self._store.shifts.get_overview(shift_id)
+            if overview.shift.has_started(self._clock.now()):
+                raise BusinessRuleError(tr("This shift has already started."))
+            if not overview.opportunity_status.accepts_signups:
+                raise BusinessRuleError(tr("This program isn't open for sign-ups."))
+            roles = self._store.shifts.roles(shift_id)
+            if role_id is not None:
+                role = self._role_on_shift(shift_id, role_id)
+            else:  # the role with the most room
+                role = max(roles, key=lambda r: (r.open_spots, -r.role.position))
+            if group.size > role.open_spots:
+                raise BusinessRuleError(
+                    tr_n(
+                        "Only {count} spot is open, so a group of {size} won't fit. Try a smaller group or "
+                        "another shift.",
+                        "Only {count} spots are open, so a group of {size} won't fit. Try a smaller group or "
+                        "another shift.",
+                        role.open_spots,
+                        size=group.size,
+                    )
+                )
+            group.role_id = role.role.role_id
+            saved = self._store.engagement.add_group(group)
+            self._log(session.username, "ADDED", "SIGN_UP", saved.group_id, saved.group_name, "group")
+        logger.info("Group #%s (%s people) signed up for shift #%s", saved.group_id, saved.size, shift_id)
+        return saved
+
+    def groups(self, session: Session, shift_id: int) -> list[GroupSignup]:
+        session.require(Permission.MANAGE_SCHEDULE)
+        return self._store.engagement.groups_for_shift(shift_id)
+
+    def cancel_group(self, session: Session, group_id: int) -> None:
+        """Cancel a group's sign-up; the spots it held go to people on the waitlist."""
+        session.require(Permission.MANAGE_SCHEDULE)
+        group = self._store.engagement.get_group(group_id)
+        if group.status is not AssignmentStatus.SCHEDULED:
+            raise BusinessRuleError(tr("Only upcoming group sign-ups can be cancelled."))
+        with self._store.transaction():
+            self._store.engagement.set_group_status(group_id, AssignmentStatus.CANCELLED, None)
+            self._log(session.username, "STATUS", "SIGN_UP", group_id, group.group_name, "group>CANCELLED")
+            self.fill_from_waitlist(group.shift_id)
+
+    def record_group_attendance(self, session: Session, group_id: int, *, hours_each: object = None) -> GroupSignup:
+        """Mark a group as having served; each member is credited the shift's length unless told otherwise."""
+        session.require(Permission.RECORD_ATTENDANCE)
+        group = self._store.engagement.get_group(group_id)
+        shift = self._store.shifts.get(group.shift_id)
+        if not shift.has_started(self._clock.now()):
+            raise BusinessRuleError(tr("Attendance can be recorded once the shift has started."))
+        if group.status is AssignmentStatus.CANCELLED:
+            raise BusinessRuleError(tr("This group's sign-up was cancelled."))
+        hours = shift.duration_hours if hours_each in (None, "") else parse_hours(hours_each, tr("Hours each"))
+        with self._store.transaction():
+            self._store.engagement.set_group_status(group_id, AssignmentStatus.ATTENDED, hours)
+            self._log(session.username, "STATUS", "SIGN_UP", group_id, group.group_name, "group>ATTENDED")
+        return self._store.engagement.get_group(group_id)
 
     # ------------------------------------------------------------- notices
 

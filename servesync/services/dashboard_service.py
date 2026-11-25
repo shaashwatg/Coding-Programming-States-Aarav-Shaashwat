@@ -128,7 +128,12 @@ class DashboardService(Service):
             active_volunteers=self._store.volunteers.count_by_status()[VolunteerStatus.ACTIVE],
             applicants=tuple(applicants),
             understaffed=tuple(understaffed),
-            hours_this_month=self._store.assignments.total_hours(start=today.replace(day=1), end=today),
+            # Individual hours plus hours served by groups that signed up together.
+            hours_this_month=round(
+                self._store.assignments.total_hours(start=today.replace(day=1), end=today)
+                + self._store.engagement.group_hours(start=today.replace(day=1), end=today),
+                2,
+            ),
             hour_value=self._store.settings.volunteer_hour_value(),
             expiring=tuple(expiring_soon(self._store.volunteers.find_all(status=VolunteerStatus.ACTIVE), today)),
         )

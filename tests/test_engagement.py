@@ -243,3 +243,83 @@ def test_duplicating_a_program_makes_a_draft_copy(services: Services, world: Wor
     assert copy.required_skills == original.required_skills
     with pytest.raises(PermissionDeniedError):
         services.opportunities.duplicate(volunteer_session(world.ana_id), world.opportunity_id)
+
+
+# ------------------------------------------------------------------- group sign-ups
+
+
+def _group(services: Services, world: World, size: object = 3, **extra: object):  # type: ignore[no-untyped-def]
+    return services.scheduling.add_group(
+        COORDINATOR,
+        world.shift_id,
+        group_name="Lakeside High Key Club",
+        contact_name="Dana Wells",
+        contact_email="dana.wells@example.org",
+        size=size,
+        **extra,  # type: ignore[arg-type]
+    )
+
+
+def test_a_group_holds_spots_like_individuals(services: Services, world: World) -> None:
+    before = services.opportunities.shift_overview(COORDINATOR, world.shift_id)
+    group = _group(services, world, size=2)
+    after = services.opportunities.shift_overview(COORDINATOR, world.shift_id)
+    assert after.filled == before.filled + 2
+    assert group.role_id is not None
+    assert [g.group_name for g in services.scheduling.groups(COORDINATOR, world.shift_id)] == ["Lakeside High Key Club"]
+
+
+def test_a_group_must_fit_the_open_spots(services: Services, world: World) -> None:
+    capacity = services.opportunities.shift_overview(COORDINATOR, world.shift_id).shift.capacity
+    with pytest.raises(BusinessRuleError, match="won't fit"):
+        _group(services, world, size=capacity + 1)
+    with pytest.raises(ValidationError) as caught:
+        _group(services, world, size=1)
+    assert "size" in caught.value.errors
+    with pytest.raises(ValidationError):
+        services.scheduling.add_group(
+            COORDINATOR, world.shift_id, group_name="", contact_name="X Y", contact_email="bad", size=3
+        )
+
+
+def test_a_full_shift_after_a_group_turns_individuals_away(services: Services, world: World) -> None:
+    overview = services.opportunities.shift_overview(COORDINATOR, world.shift_id)
+    _group(services, world, size=overview.open_spots)
+    assert services.opportunities.shift_overview(COORDINATOR, world.shift_id).is_full
+    with pytest.raises(BusinessRuleError):
+        services.scheduling.sign_up(COORDINATOR, world.shift_id, world.ana_id)
+
+
+def test_cancelling_a_group_frees_its_spots_for_the_waitlist(services: Services, world: World) -> None:
+    overview = services.opportunities.shift_overview(COORDINATOR, world.shift_id)
+    group = _group(services, world, size=overview.open_spots)
+    place = services.scheduling.join_waitlist(volunteer_session(world.ana_id), world.shift_id, world.ana_id)
+    assert place == 1
+    services.scheduling.cancel_group(COORDINATOR, group.group_id or 0)
+    roster = services.attendance.roster(COORDINATOR, world.shift_id)
+    assert world.ana_id in {entry.assignment.volunteer_id for entry in roster}
+    with pytest.raises(BusinessRuleError):
+        services.scheduling.cancel_group(COORDINATOR, group.group_id or 0)
+
+
+def test_group_attendance_counts_toward_the_month(services: Services, clock: FixedClock, world: World) -> None:
+    group = _group(services, world, size=2)
+    with pytest.raises(BusinessRuleError, match="started"):
+        services.scheduling.record_group_attendance(COORDINATOR, group.group_id or 0)
+    clock.set(SATURDAY_9AM + timedelta(hours=4))
+    before = services.dashboard.leader_summary(COORDINATOR).hours_this_month
+    served = services.scheduling.record_group_attendance(COORDINATOR, group.group_id or 0, hours_each="2.5")
+    assert served.total_hours == 5.0
+    assert services.dashboard.leader_summary(COORDINATOR).hours_this_month == before + 5.0
+
+
+def test_only_leaders_manage_groups(services: Services, world: World) -> None:
+    with pytest.raises(PermissionDeniedError):
+        services.scheduling.add_group(
+            volunteer_session(world.ana_id),
+            world.shift_id,
+            group_name="Friends",
+            contact_name="Ana Smith",
+            contact_email="ana@example.org",
+            size=2,
+        )

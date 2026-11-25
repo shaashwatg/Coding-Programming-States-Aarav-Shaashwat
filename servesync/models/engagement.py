@@ -14,8 +14,17 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from servesync.core.i18n import tr
-from servesync.core.validators import ErrorCollector, clean_text, parse_date, parse_hours
-from servesync.models.enums import HourLogStatus
+from servesync.core.validators import (
+    ErrorCollector,
+    clean_email,
+    clean_name,
+    clean_phone,
+    clean_text,
+    parse_date,
+    parse_hours,
+    parse_int,
+)
+from servesync.models.enums import AssignmentStatus, HourLogStatus
 
 #: Longest off-shift service one log can claim (a full day).
 MAX_LOGGED_HOURS = 12.0
@@ -93,3 +102,48 @@ class LeaderboardEntry:
     volunteer_id: int
     display_name: str  # first name and last initial only
     hours: float
+
+
+#: Smallest and largest group that can sign up as one entry.
+GROUP_MIN_SIZE, GROUP_MAX_SIZE = 2, 50
+
+
+@dataclass(slots=True)
+class GroupSignup:
+    """A group that volunteers together, signed up as one entry with a head count."""
+
+    shift_id: int
+    group_name: str
+    contact_name: str
+    contact_email: str
+    size: int
+    signed_up_at: datetime
+    contact_phone: str = ""
+    role_id: int | None = None
+    status: AssignmentStatus = AssignmentStatus.SCHEDULED
+    hours_each: float | None = None
+    group_id: int | None = None
+
+    def __post_init__(self) -> None:
+        errors = ErrorCollector()
+        self.group_name = errors.check("group_name", clean_text, self.group_name, tr("Group name"), max_length=80)
+        self.contact_name = errors.check("contact_name", clean_name, self.contact_name, tr("Contact person"))
+        self.contact_email = errors.check("contact_email", clean_email, self.contact_email)
+        self.contact_phone = errors.check(
+            "contact_phone", clean_phone, self.contact_phone, tr("Contact phone"), required=False
+        )
+        self.size = errors.check(
+            "size", parse_int, self.size, tr("Group size"), minimum=GROUP_MIN_SIZE, maximum=GROUP_MAX_SIZE
+        )
+        errors.raise_if_any()
+
+    @property
+    def holds_spots(self) -> bool:
+        return self.status is not AssignmentStatus.CANCELLED
+
+    @property
+    def total_hours(self) -> float:
+        """Hours the whole group served (only once attendance is recorded)."""
+        if self.status is not AssignmentStatus.ATTENDED or self.hours_each is None:
+            return 0.0
+        return round(self.size * self.hours_each, 2)

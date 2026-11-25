@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -29,7 +30,15 @@ from PySide6.QtWidgets import (
 
 from servesync.core.errors import ServeSyncError
 from servesync.core.i18n import tr, tr_n
-from servesync.models import MAX_LOGGED_HOURS, HourLog, OpportunityStatus, ServiceRecord, ShiftFeedback
+from servesync.models import (
+    GROUP_MAX_SIZE,
+    GROUP_MIN_SIZE,
+    MAX_LOGGED_HOURS,
+    HourLog,
+    OpportunityStatus,
+    ServiceRecord,
+    ShiftFeedback,
+)
 from servesync.ui.context import AppContext
 from servesync.ui.widgets.common import (
     format_date,
@@ -372,3 +381,61 @@ class HourReviewDialog(QDialog):
             return
         self._ctx.changed(tr("Declined. {name} will see your reason.", name=log.volunteer_name))
         self.reload()
+
+
+# ------------------------------------------------------------------- groups
+
+
+class GroupDialog(FormDialog):
+    """Sign up a group that volunteers together (a company team, a youth group, a club)."""
+
+    def __init__(self, ctx: AppContext, shift_id: int, parent: QWidget | None = None) -> None:
+        overview = ctx.services.opportunities.shift_overview(ctx.session, shift_id)
+        super().__init__(
+            tr("Add a group"),
+            tr(
+                "For a team that volunteers together. The group holds one spot per person; "
+                "{count} spots are open on this shift.",
+                count=overview.open_spots,
+            ),
+            parent,
+            save_text=tr("Add group"),
+        )
+        self._ctx = ctx
+        self._shift_id = shift_id
+        self.group_name = QLineEdit()
+        self.group_name.setPlaceholderText(tr("For example: Lakeside High Key Club"))
+        self.add_field("group_name", tr("Group name"), self.group_name)
+        self.group_size = QSpinBox()
+        self.group_size.setRange(GROUP_MIN_SIZE, GROUP_MAX_SIZE)
+        self.group_size.setValue(min(max(overview.open_spots, GROUP_MIN_SIZE), 5))
+        self.add_field("size", tr("Number of people"), self.group_size, tr("Including the contact person."))
+        self.role = QComboBox()
+        self.role.addItem(tr("Any role with room"), None)
+        roles = ctx.services.scheduling.roles(ctx.session, shift_id)
+        if len(roles) > 1:
+            for role in roles:
+                self.role.addItem(
+                    tr("{role} ({count} open)", role=role.role.display_name, count=role.open_spots), role.role.role_id
+                )
+            self.add_field("role_id", tr("Role"), self.role)
+        self.contact_name = QLineEdit()
+        self.add_field("contact_name", tr("Contact person"), self.contact_name)
+        self.contact_email = QLineEdit()
+        self.add_field("contact_email", tr("Contact email"), self.contact_email)
+        self.contact_phone = QLineEdit()
+        self.add_field("contact_phone", tr("Contact phone (optional)"), self.contact_phone)
+        self.resize(600, 660)
+
+    def submit(self) -> bool:
+        self._ctx.services.scheduling.add_group(
+            self._ctx.session,
+            self._shift_id,
+            group_name=self.group_name.text(),
+            contact_name=self.contact_name.text(),
+            contact_email=self.contact_email.text(),
+            contact_phone=self.contact_phone.text(),
+            size=self.group_size.value(),
+            role_id=self.role.currentData(),
+        )
+        return True

@@ -16,6 +16,7 @@ from servesync.data.repositories.volunteer_repository import display_name_sql
 from servesync.models import (
     AssignmentStatus,
     FeedbackSummary,
+    GroupSignup,
     HourLog,
     HourLogStatus,
     LeaderboardEntry,
@@ -273,3 +274,76 @@ class EngagementRepository(Repository):
             )
             for index, row in enumerate(rows)
         ]
+
+    # ------------------------------------------------------------------ groups
+
+    def add_group(self, group: GroupSignup) -> GroupSignup:
+        self._require_new(group.group_id, "group sign-up")
+        cursor = self._db.execute(
+            """
+            INSERT INTO group_signups (shift_id, role_id, group_name, contact_name, contact_email, contact_phone,
+                                       size, status, hours_each, signed_up_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                group.shift_id,
+                group.role_id,
+                group.group_name,
+                group.contact_name,
+                group.contact_email,
+                group.contact_phone,
+                group.size,
+                group.status.value,
+                group.hours_each,
+                datetime_to_db(group.signed_up_at),
+            ),
+        )
+        return self.get_group(int(cursor.lastrowid or 0))
+
+    def get_group(self, group_id: int) -> GroupSignup:
+        row = self._db.query_one("SELECT * FROM group_signups WHERE group_id = ?", (group_id,))
+        if row is None:
+            raise RecordNotFoundError(mark("Group sign-up"), group_id)
+        return self._to_group(row)
+
+    def groups_for_shift(self, shift_id: int) -> list[GroupSignup]:
+        rows = self._db.query_all(
+            "SELECT * FROM group_signups WHERE shift_id = ? ORDER BY status = 'CANCELLED', group_name COLLATE NOCASE",
+            (shift_id,),
+        )
+        return [self._to_group(row) for row in rows]
+
+    def set_group_status(self, group_id: int, status: AssignmentStatus, hours_each: float | None) -> None:
+        self._db.execute(
+            "UPDATE group_signups SET status = ?, hours_each = ? WHERE group_id = ?",
+            (status.value, hours_each, group_id),
+        )
+
+    def group_hours(self, *, start: date, end: date) -> float:
+        """Hours served by groups whose shifts fall in the period (people times hours each)."""
+        value = self._db.query_value(
+            """
+            SELECT COALESCE(SUM(g.size * g.hours_each), 0) FROM group_signups AS g
+            JOIN shifts AS s ON s.shift_id = g.shift_id
+            WHERE g.status = 'ATTENDED' AND date(s.starts_at) BETWEEN ? AND ?
+            """,
+            (date_to_db(start), date_to_db(end)),
+            default=0.0,
+        )
+        return round(float(value or 0.0), 2)
+
+    @staticmethod
+    def _to_group(row: sqlite3.Row) -> GroupSignup:
+        return GroupSignup(
+            group_id=row["group_id"],
+            shift_id=row["shift_id"],
+            role_id=row["role_id"],
+            group_name=row["group_name"],
+            contact_name=row["contact_name"],
+            contact_email=row["contact_email"],
+            contact_phone=row["contact_phone"],
+            size=row["size"],
+            status=AssignmentStatus(row["status"]),
+            hours_each=row["hours_each"],
+            signed_up_at=datetime_from_db(row["signed_up_at"]),
+        )

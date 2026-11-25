@@ -491,11 +491,11 @@ Every result in the demo is sample data calculated from attendance.
 | **Change history** | *Settings > Change history* (administrators): who changed what, and when, searchable by name or user and filterable by kind of record | Stored as codes (action, record type, field names), so it reads in either language. It names changed fields but never copies their values, so it isn't a second copy of personal data |
 | **Privacy** | Volunteers: *My profile > Download my data* (a readable JSON file of everything held about them) and *Request deletion*. Administrators complete or decline requests in *Settings* | Someone with no service history is deleted outright. For anyone else, every personal detail is removed (name, contact, birthday reduced to the year, skills, availability, certifications, sign-in, and their name in the change history) but the hours stay, so totals still add up. One open request per person (a database index) |
 
-### Learned from the market (logged hours, feedback, waivers, confirmations, leaderboard)
+### Learned from the market (logged hours, feedback, waivers, confirmations, groups, email)
 
-We compared ServeSync with seven volunteer platforms nonprofits pay for (Digital Cheetah,
-VolunteerHub, Galaxy Digital, Better Impact, Bloomerang Volunteer, Track It Forward, and
-SignUpGenius) and added the features small organizations rely on that ServeSync was missing. The
+We compared ServeSync with nine volunteer platforms nonprofits pay for (Digital Cheetah,
+VolunteerHub, Galaxy Digital, Better Impact, Bloomerang Volunteer, Volgistics, CERVIS, Track It
+Forward, and SignUpGenius) and added the features small organizations rely on that ServeSync was missing. The
 full comparison is in [docs/competitive-analysis.md](docs/competitive-analysis.md).
 
 | Feature | Where | Rules |
@@ -506,6 +506,8 @@ full comparison is in [docs/competitive-analysis.md](docs/competitive-analysis.m
 | **Confirmations** | Volunteer Home: *Confirm I'm coming*; the shift roster shows *Confirmed* or *Not yet* | Only your own upcoming sign-up, in the 7 days before it starts |
 | **Leaderboard** | Volunteer Home: *Top volunteers this month*; opt in or out in *My profile* | Nobody appears unless they choose to; shown as first name and last initial; active volunteers only; shift hours plus approved logged hours this month |
 | **Duplicate program** | *Programs > Duplicate* | Copies every detail into a new Draft named "Copy of ..." so a repeat event takes seconds |
+| **Group sign-ups** | Any shift's roster: *Add group* | A team signs up as one entry: name, 2 to 50 people, a contact. Holds one spot per person in one role, so a group must fit the open spots; cancelling gives the spots to the waitlist; attendance credits each member the shift's length, counted in *Hours this month* |
+| **Email** | Shift roster: *Email > Everyone signed up* or *Thank everyone who came*; Smart Match: *Invite them by email* | Written in the current language and opened in the coordinator's own mail app, never sent by ServeSync. Volunteers are always in Bcc; repeated addresses are removed; with no mail app, everything is copied to the clipboard |
 
 ### Staffing Studio (look ahead, then act)
 

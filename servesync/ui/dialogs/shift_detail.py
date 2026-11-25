@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -31,12 +32,22 @@ from PySide6.QtWidgets import (
 )
 
 from servesync.core.i18n import tr, tr_for, tr_n
-from servesync.models import AssignmentStatus, OpportunityStatus, RoleOverview, RosterEntry, Shift, VolunteerStatus
+from servesync.models import (
+    AssignmentStatus,
+    GroupSignup,
+    OpportunityStatus,
+    RoleOverview,
+    RosterEntry,
+    Shift,
+    VolunteerStatus,
+)
 from servesync.models.opportunity import MAX_IMPACT_AMOUNT
 from servesync.services import Permission
 from servesync.ui.context import AppContext
 from servesync.ui.dialogs.coordination_dialogs import AnnounceDialog, save_calendar_file, save_sign_in_sheet
+from servesync.ui.dialogs.engagement_dialogs import GroupDialog
 from servesync.ui.dialogs.roles_dialog import RolesDialog
+from servesync.ui.mail import compose, invitation_message, roster_message, thank_you_message
 from servesync.ui.theme import current_palette
 from servesync.ui.widgets.common import (
     clear_layout,
@@ -46,9 +57,11 @@ from servesync.ui.widgets.common import (
     guarded,
     make_button,
     make_label,
+    make_menu_button,
     set_prop,
 )
 from servesync.ui.widgets.elements import NEUTRAL, SUCCESS, status_tone
+from servesync.ui.widgets.lists import RowList
 from servesync.ui.widgets.table import PERSON, TAG, Column, RecordTable
 from servesync.ui.widgets.visuals import FactorLegend, MatchCard
 
@@ -101,6 +114,8 @@ class VolunteerPickerDialog(QDialog):
         self._ctx = ctx
         self._shift_id = shift_id
         self._confirmed: set[int] = set()
+        self._entries: list[RosterEntry] = []
+        self._groups: list[GroupSignup] = []
         self._walk_in = walk_in
         self.volunteer_id: int | None = None
         self.setWindowTitle(tr("Record a walk-in") if walk_in else tr("Sign up a volunteer"))
@@ -226,7 +241,14 @@ class ShiftDetailDialog(QDialog):
         self.calendar_button = make_button(
             tr("Add to calendar..."), on_click=self._add_to_calendar, icon="calendar-plus"
         )
-        for button in (self.announce_button, self.sheet_button, self.calendar_button):
+        self.email_button = make_menu_button(
+            tr("Email"), tooltip=tr("Write to volunteers in your mail app"), icon="mail"
+        )
+        email_menu = QMenu(self.email_button)
+        self.email_everyone_action = email_menu.addAction(tr("Everyone signed up..."), self._email_everyone)
+        self.thank_action = email_menu.addAction(tr("Thank everyone who came..."), self._thank_attendees)
+        self.email_button.setMenu(email_menu)
+        for button in (self.announce_button, self.email_button, self.sheet_button, self.calendar_button):
             tools.addWidget(button)
         tools.addStretch(1)
         column.addLayout(tools)
@@ -296,6 +318,22 @@ class ShiftDetailDialog(QDialog):
         self.waitlist_label = make_label("", "muted", wrap=True)
         roster_layout.addWidget(self.waitlist_label)
 
+        # Groups that volunteer together (a company team, a youth group), each one entry with a head count.
+        groups_row = QHBoxLayout()
+        groups_row.setSpacing(8)
+        self.groups_label = make_label(tr("Groups"), "strong")
+        groups_row.addWidget(self.groups_label)
+        groups_row.addStretch(1)
+        self.add_group_button = make_button(tr("Add group..."), on_click=self._add_group, icon="users")
+        self.group_attended_button = make_button(tr("Group attended"), on_click=self._group_attended)
+        self.cancel_group_button = make_button(tr("Cancel group"), on_click=self._cancel_group)
+        for button in (self.add_group_button, self.group_attended_button, self.cancel_group_button):
+            groups_row.addWidget(button)
+        roster_layout.addLayout(groups_row)
+        self.groups = RowList(tr("Groups"), min_row=48)
+        self.groups.itemSelectionChanged.connect(self._update_group_buttons)
+        roster_layout.addWidget(self.groups)
+
         actions = QHBoxLayout()
         self.sign_up_button = make_button(tr("Sign up a volunteer..."), kind="primary", on_click=self._sign_up)
         self.cancel_button = make_button(tr("Cancel sign-up"), on_click=self._cancel)
@@ -344,8 +382,16 @@ class ShiftDetailDialog(QDialog):
             )
         )
         match_layout.addWidget(FactorLegend())
+        message_row = QHBoxLayout()
         self.match_message = make_label("", "muted", wrap=True)
-        match_layout.addWidget(self.match_message)
+        message_row.addWidget(self.match_message, 1)
+        self.invite_button = make_button(
+            tr("Invite them by email..."), kind="secondary", on_click=self._invite_matches, icon="mail"
+        )
+        self.invite_button.setToolTip(tr("Opens one email to these volunteers in your mail app (in Bcc)"))
+        message_row.addWidget(self.invite_button)
+        match_layout.addLayout(message_row)
+        self._match_emails: list[str] = []
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -428,6 +474,8 @@ class ShiftDetailDialog(QDialog):
                 names=", ".join(entry.volunteer_name for entry in waiting),
             )
         )
+        self._entries = entries
+        self._refresh_groups()
         self._update_buttons()
         self._refresh_matches()
         unit = services.opportunities.get(session, shift.opportunity_id).impact_unit
@@ -436,6 +484,109 @@ class ShiftDetailDialog(QDialog):
         self.impact_amount.setAccessibleName(tr("Result ({unit}):", unit=unit))
         self.impact_amount.setValue(shift.impact_amount or 0)
 
+    # -------------------------------------------------------------- groups
+
+    def _refresh_groups(self) -> None:
+        groups = self._ctx.services.scheduling.groups(self._ctx.session, self._shift_id)
+        self._groups = groups
+        self.groups.clear()
+        active = [g for g in groups if g.holds_spots]
+        self.groups_label.setText(
+            tr_n("Groups ({count} person)", "Groups ({count} people)", sum(g.size for g in active))
+            if active
+            else tr("Groups")
+        )
+        if not groups:
+            self.groups.set_empty(tr("No groups yet. Add a company team or club that volunteers together."))
+        for group in groups:
+            details = tr(
+                "{size} people. Contact: {name}, {email}",
+                size=group.size,
+                name=group.contact_name,
+                email=group.contact_email,
+            )
+            if group.status is AssignmentStatus.ATTENDED:
+                details += ". " + tr("Served {hours} in all.", hours=format_hours(group.total_hours))
+            self.groups.add_row(
+                group.group_name,
+                details,
+                icon="users",
+                trailing=group.status.label,
+                trailing_tone=status_tone(group.status),
+                data=group.group_id,
+            )
+        self.groups.fit_contents(maximum=150)
+        self.add_group_button.setEnabled(not self._started and not self._overview.is_full)
+        self._update_group_buttons()
+
+    def _selected_group(self) -> GroupSignup | None:
+        item = self.groups.currentItem()
+        if item is None or not item.isSelected():
+            return None
+        group_id = item.data(Qt.ItemDataRole.UserRole)
+        return next((g for g in self._groups if g.group_id == group_id), None)
+
+    def _update_group_buttons(self) -> None:
+        group = self._selected_group()
+        scheduled = group is not None and group.status is AssignmentStatus.SCHEDULED
+        self.cancel_group_button.setEnabled(scheduled and not self._started)
+        self.group_attended_button.setEnabled(scheduled and self._started)
+
+    @guarded
+    def _add_group(self) -> None:
+        if GroupDialog(self._ctx, self._shift_id, self).exec():
+            self._done(tr("Group added."))
+
+    @guarded
+    def _group_attended(self) -> None:
+        group = self._selected_group()
+        if group is not None:
+            served = self._ctx.services.scheduling.record_group_attendance(self._ctx.session, group.group_id or 0)
+            self._done(
+                tr("{name} served {hours} in all.", name=served.group_name, hours=format_hours(served.total_hours))
+            )
+
+    @guarded
+    def _cancel_group(self) -> None:
+        group = self._selected_group()
+        if group is not None and confirm(
+            self,
+            tr("Cancel this group?"),
+            tr("{name}'s {size} spots will open up for others.", name=group.group_name, size=group.size),
+            tr("Cancel group"),
+        ):
+            self._ctx.services.scheduling.cancel_group(self._ctx.session, group.group_id or 0)
+            self._done(tr("Group cancelled."))
+
+    # --------------------------------------------------------------- email
+
+    def _mail_context(self) -> dict[str, str]:
+        overview = self._overview
+        return {
+            "organization": self._ctx.services.settings.organization_name(),
+            "program": overview.opportunity_title,
+            "when": format_when(overview.shift.starts_at, overview.shift.ends_at),
+        }
+
+    def _email_everyone(self) -> None:
+        emails = [e.volunteer_email for e in self._entries if e.assignment.status is AssignmentStatus.SCHEDULED]
+        emails += [g.contact_email for g in self._groups if g.status is AssignmentStatus.SCHEDULED]
+        subject, body = roster_message(**self._mail_context(), location=self._overview.location)
+        self._ctx.events.status_message.emit(compose(emails, subject, body))
+
+    def _thank_attendees(self) -> None:
+        emails = [e.volunteer_email for e in self._entries if e.assignment.status is AssignmentStatus.ATTENDED]
+        emails += [g.contact_email for g in self._groups if g.status is AssignmentStatus.ATTENDED]
+        if not emails:
+            self._ctx.events.status_message.emit(tr("Thank-you notes are for people marked as attended."))
+            return
+        subject, body = thank_you_message(**self._mail_context())
+        self._ctx.events.status_message.emit(compose(emails, subject, body))
+
+    def _invite_matches(self) -> None:
+        subject, body = invitation_message(**self._mail_context(), location=self._overview.location)
+        self._ctx.events.status_message.emit(compose(self._match_emails, subject, body))
+
     @guarded
     def _save_impact(self) -> None:
         self._ctx.services.attendance.record_impact(self._ctx.session, self._shift_id, self.impact_amount.value())
@@ -443,6 +594,8 @@ class ShiftDetailDialog(QDialog):
 
     def _refresh_matches(self) -> None:
         clear_layout(self.match_list)
+        self._match_emails = []
+        self.invite_button.hide()
         overview = self._overview
         if self._started:
             self.match_message.setText(tr("Smart Match is for upcoming shifts. This one has already started."))
@@ -459,6 +612,8 @@ class ShiftDetailDialog(QDialog):
             if matches
             else tr("No eligible volunteers are free at this time.")
         )
+        self._match_emails = [match.volunteer.email for match in matches]
+        self.invite_button.setVisible(bool(matches))
         for match in matches:
             volunteer = match.volunteer
             skills = ", ".join(volunteer.sorted_skills()[:4]) or tr("No skills listed yet")

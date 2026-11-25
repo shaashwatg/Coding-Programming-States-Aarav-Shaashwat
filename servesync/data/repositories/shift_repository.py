@@ -19,7 +19,9 @@ _SELECT_SHIFT = "SELECT shift_id, opportunity_id, starts_at, ends_at, capacity, 
 
 _SELECT_ROLES = """
     SELECT r.role_id, r.shift_id, r.name, r.capacity, r.required_skill, r.position,
-           COUNT(a.assignment_id) AS filled
+           COUNT(a.assignment_id)
+           + (SELECT COALESCE(SUM(g.size), 0) FROM group_signups AS g
+              WHERE g.role_id = r.role_id AND g.status <> 'CANCELLED') AS filled
     FROM shift_roles AS r
     LEFT JOIN assignments AS a ON a.role_id = r.role_id AND a.status <> 'CANCELLED'
 """

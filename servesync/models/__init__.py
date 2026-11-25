@@ -9,8 +9,11 @@ Import from here so the rest of the program never depends on file layout::
 from servesync.models.account import UserAccount
 from servesync.models.assignment import Assignment
 from servesync.models.engagement import (
+    GROUP_MAX_SIZE,
+    GROUP_MIN_SIZE,
     MAX_LOGGED_HOURS,
     FeedbackSummary,
+    GroupSignup,
     HourLog,
     LeaderboardEntry,
     ShiftFeedback,
@@ -53,6 +56,8 @@ from servesync.models.role import RoleOverview, ShiftRole
 from servesync.models.volunteer import AvailabilitySlot, Certification, Volunteer, access_gaps
 
 __all__ = [
+    "GROUP_MAX_SIZE",
+    "GROUP_MIN_SIZE",
     "MAX_LOGGED_HOURS",
     "AccessNeed",
     "ActivityItem",
@@ -68,6 +73,7 @@ __all__ = [
     "DayPart",
     "DeletionRequest",
     "FeedbackSummary",
+    "GroupSignup",
     "HourLog",
     "HourLogStatus",
     "IssuedDocument",
