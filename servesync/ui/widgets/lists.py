@@ -44,6 +44,8 @@ AnyIndex = QModelIndex | QPersistentModelIndex
 
 
 class RowDelegate(QStyledItemDelegate):
+    """Draws each designed list row: avatar or icon, title, subtitle, tag and trailing text."""
+
     def __init__(self, owner: RowList) -> None:
         super().__init__(owner)
         self._owner = owner
@@ -78,12 +80,14 @@ class RowDelegate(QStyledItemDelegate):
         return left, text_width, title_height, subtitle_height
 
     def sizeHint(self, option: QStyleOptionViewItem, index: AnyIndex) -> QSize:  # noqa: N802 - Qt API
+        """Row height for the current width and text size."""
         width = self._owner.viewport().width()
         _left, _text_width, title_height, subtitle_height = self._layout(index, width)
         height = title_height + subtitle_height + (px(2) if subtitle_height else 0) + px(22)
         return QSize(width, round(max(height, px(self._owner.min_row))))
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: AnyIndex) -> None:
+        """Draw one row."""
         palette = current_palette()
         owner = self._owner
         rect = QRectF(option.rect)
@@ -255,6 +259,7 @@ class RowList(QListWidget):
         self.addItem(item)
 
     def content_height(self) -> int:
+        """Height of all rows together, so the list can be sized to show them without scrolling."""
         self.doItemsLayout()
         rows = sum(self.sizeHintForRow(row) for row in range(self.count()))
         return rows + 2 * self.frameWidth() + 4
@@ -264,5 +269,6 @@ class RowList(QListWidget):
         self.setFixedHeight(max(min(self.content_height(), px(maximum)), minimum))
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt API
+        """Re-measure rows when the width changes, since text wraps."""
         super().resizeEvent(event)
         self.scheduleDelayedItemsLayout()  # row heights depend on the width (wrapped text)

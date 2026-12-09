@@ -56,6 +56,8 @@ def _date_edit(maximum: QDate) -> QDateEdit:
 
 
 class VolunteerDialog(FormDialog):
+    """Add or edit a volunteer: contact, emergency contact, skills, availability, access needs and certifications."""
+
     def __init__(self, ctx: AppContext, volunteer: Volunteer | None = None, parent: QWidget | None = None) -> None:
         self._ctx = ctx
         self._original = volunteer
@@ -341,6 +343,7 @@ class VolunteerDialog(FormDialog):
         )
 
     def submit(self) -> bool:
+        """Save the volunteer; any problem is shown beside its field."""
         volunteer = self._build()  # raises ValidationError -> shown beside each field
         services, session = self._ctx.services, self._ctx.session
         if self._original is None:

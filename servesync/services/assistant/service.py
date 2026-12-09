@@ -57,6 +57,8 @@ class AnswerAction:
 
 @dataclass(frozen=True, slots=True)
 class Answer:
+    """An answer: the text, what was understood, buttons to the right page, and follow-up questions to try."""
+
     text: str
     understood: str = ""
     actions: tuple[AnswerAction, ...] = ()
@@ -110,6 +112,8 @@ def _number(row: Mapping[str, object], key: str) -> float:
 
 
 class AssistantService(Service):
+    """Ask ServeSync: answers plain-language questions offline from live records and the help articles."""
+
     def __init__(self, store: DataStore, clock: Clock, *, matching: MatchingService, reports: ReportService) -> None:
         super().__init__(store, clock)
         self._matching = matching
@@ -135,6 +139,10 @@ class AssistantService(Service):
         )
 
     def ask(self, session: Session, question: object) -> Answer:
+        """
+        Answer one question; volunteers can only ask about themselves, and a question nobody could answer
+        gets suggestions, never an error.
+        """
         try:
             text = clean_text(question, tr("Question"), max_length=MAX_QUESTION_LENGTH)
         except InvalidInputError as error:

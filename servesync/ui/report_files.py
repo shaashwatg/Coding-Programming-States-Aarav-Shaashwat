@@ -40,6 +40,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
 
 def save_csv(report: Report, path: Path, columns: Sequence[str] | None) -> None:
     # UTF-8 with a byte-order mark so Excel shows names like "José" correctly.
+    """Save a report as CSV with a byte-order mark, so Excel opens accented names correctly."""
     _atomic_write(path, to_csv(report, columns).encode("utf-8-sig"))
 
 

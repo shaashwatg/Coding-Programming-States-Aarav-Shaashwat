@@ -61,6 +61,8 @@ def _clock(moment: datetime) -> str:
 
 
 class CalendarPage(Page):
+    """Calendar: a month view with dots on days that have shifts, and that day's shifts beside it."""
+
     key = "calendar"
     title = mark("Calendar")
     icon_name = "calendar-days"
@@ -125,6 +127,7 @@ class CalendarPage(Page):
         self.layout_.addWidget(splitter, 1)
 
     def refresh(self) -> None:
+        """Reload the month's shifts and the chosen day's list."""
         first = date(self.calendar.yearShown(), self.calendar.monthShown(), 1)
         after = (first + timedelta(days=32)).replace(day=1)
         self._month_shifts = self.ctx.services.opportunities.schedule(
@@ -146,12 +149,18 @@ class CalendarPage(Page):
         self.info.show_shift(self.day_table.selected())
 
     def apply_options(self, **options: object) -> None:
+        """Jump to a given day when another page opens the calendar."""
         day = options.get("day")
         if isinstance(day, date):
             self.calendar.setSelectedDate(to_qdate(day))
 
 
 class SettingsPage(Page):
+    """
+    Settings: comfort and accessibility for everyone; organization details, accounts, backups and privacy for
+    administrators.
+    """
+
     key = "settings"
     title = mark("Settings")
     icon_name = "settings"
@@ -344,9 +353,9 @@ class SettingsPage(Page):
                     make_label(tr("Data folder: {folder}", folder=str(folder)), "hint", wrap=True, selectable=True)
                 )
             buttons = QHBoxLayout()
-            buttons.addWidget(make_button(tr("Back up..."), on_click=self._backup))
-            buttons.addWidget(make_button(tr("Restore..."), kind="danger", on_click=self._restore))
-            buttons.addWidget(make_button(tr("Change history..."), on_click=self._history))
+            buttons.addWidget(make_button(tr("Back up…"), on_click=self._backup))
+            buttons.addWidget(make_button(tr("Restore…"), kind="danger", on_click=self._restore))
+            buttons.addWidget(make_button(tr("Change history…"), on_click=self._history))
             buttons.addStretch(1)
             data.body.addLayout(buttons)
             self.layout_.addWidget(data)
@@ -373,6 +382,7 @@ class SettingsPage(Page):
         panel.body.addLayout(row)
 
     def refresh(self) -> None:
+        """Reload the saved settings into the controls."""
         if self.privacy is not None:
             self.privacy.refresh()
         settings = self.ctx.services.settings

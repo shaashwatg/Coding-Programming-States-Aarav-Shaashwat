@@ -23,14 +23,17 @@ MAX_PARAMS_PER_QUERY = 500
 
 
 def date_to_db(value: date) -> str:
+    """Store a date as ISO-8601 text (YYYY-MM-DD), which sorts correctly as plain text in SQL."""
     return value.isoformat()
 
 
 def date_from_db(value: str) -> date:
+    """Read an ISO-8601 date stored by date_to_db()."""
     return date.fromisoformat(value)
 
 
 def optional_date_from_db(value: str | None) -> date | None:
+    """Read an optional ISO-8601 date; NULL stays None."""
     return None if value is None else date.fromisoformat(value)
 
 
@@ -40,14 +43,17 @@ def datetime_to_db(value: datetime) -> str:
 
 
 def datetime_from_db(value: str) -> datetime:
+    """Read an ISO-8601 date and time stored by datetime_to_db()."""
     return datetime.fromisoformat(value)
 
 
 def optional_datetime_to_db(value: datetime | None) -> str | None:
+    """Store an optional date and time; None becomes NULL."""
     return None if value is None else datetime_to_db(value)
 
 
 def optional_datetime_from_db(value: str | None) -> datetime | None:
+    """Read an optional ISO-8601 date and time; NULL stays None."""
     return None if value is None else datetime.fromisoformat(value)
 
 

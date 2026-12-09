@@ -38,6 +38,7 @@ def chosen_columns(report: Report, keys: Sequence[str] | None) -> list[ReportCol
 
 
 def csv_cell(column: ReportColumn, value: object) -> str:
+    """One cell for a CSV export, formatted as on screen and protected against spreadsheet formula injection."""
     if value is None:
         return ""
     if isinstance(value, (date, datetime)):
@@ -60,6 +61,7 @@ def to_csv(report: Report, keys: Sequence[str] | None = None) -> str:
 
 
 def suggested_filename(report: Report, extension: str) -> str:
+    """A file name built from the report title and dates, using only safe characters."""
     safe = "".join(ch if ch.isalnum() else "-" for ch in report.title.lower()).strip("-")
     return f"servesync-{safe}-{report.filters.start:%Y%m%d}-{report.filters.end:%Y%m%d}.{extension}"
 

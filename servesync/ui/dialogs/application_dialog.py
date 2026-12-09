@@ -19,6 +19,8 @@ from servesync.ui.widgets.forms import AccessPicker, AvailabilityGrid, FormDialo
 
 
 class ApplicationDialog(FormDialog):
+    """The public "Become a volunteer" form on the sign-in screen; it can only ever create an applicant."""
+
     def __init__(self, services: Services, parent: QWidget | None = None) -> None:
         super().__init__(
             tr("Become a volunteer"),
@@ -90,6 +92,7 @@ class ApplicationDialog(FormDialog):
         return field
 
     def submit(self) -> bool:
+        """Send the application; any problem is shown beside its field and nothing is saved."""
         application = Volunteer(  # raises ValidationError -> shown beside each field
             first_name=self.first_name.text(),
             last_name=self.last_name.text(),

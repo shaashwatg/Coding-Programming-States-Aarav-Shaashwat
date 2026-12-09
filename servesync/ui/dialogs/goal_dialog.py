@@ -31,6 +31,8 @@ DEFAULT_GOAL_MONTHS = 6
 
 
 class HourGoalDialog(FormDialog):
+    """Set or change a personal hour goal: how many hours, and by when."""
+
     def __init__(self, ctx: AppContext, parent: QWidget | None = None) -> None:
         super().__init__(
             tr("My hour goal"),
@@ -53,6 +55,7 @@ class HourGoalDialog(FormDialog):
         self.resize(520, 300)
 
     def submit(self) -> bool:
+        """Save the goal; the date must be after today."""
         self._ctx.services.volunteers.set_hour_goal(
             self._ctx.session, self._volunteer_id, self.hours.value(), from_qdate(self.due.date())
         )
@@ -60,6 +63,8 @@ class HourGoalDialog(FormDialog):
 
 
 class HourGoalPanel(Panel):
+    """The hour-goal panel on Home: a progress bar, the weekly pace needed, and a projected finish."""
+
     def __init__(self, ctx: AppContext) -> None:
         super().__init__(tr("My hour goal"))
         self._ctx = ctx
@@ -81,6 +86,7 @@ class HourGoalPanel(Panel):
         self.body.addLayout(actions)
 
     def refresh(self) -> None:
+        """Redraw the panel from the latest hours."""
         progress = self._ctx.services.volunteers.hour_goal_progress(
             self._ctx.session, self._ctx.session.volunteer_id or 0
         )

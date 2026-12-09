@@ -76,6 +76,7 @@ def fold_accents(text: str) -> str:
 
 
 def normalize(text: str) -> str:
+    """Lower-case a question, remove accents and expand contractions, so "Who's" and "who is" match the same cues."""
     lowered = fold_accents(text.lower().replace("’", "'"))
     for short, full in _CONTRACTIONS.items():
         lowered = lowered.replace(short, full)
@@ -98,6 +99,7 @@ def stem(word: str) -> str:
 
 
 def stems(text: str) -> list[str]:
+    """Word stems of a question ("volunteering" and "volunteers" both become "volunteer"), for matching cue words."""
     return [stem(word) for word in normalize(text).split()]
 
 
@@ -106,6 +108,8 @@ def stems(text: str) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class Period:
+    """A date range found in a question ("this month", "in October"), with a label to echo back in the answer."""
+
     start: date
     end: date
     label: str  # in the interface language, ready to drop into a sentence: "this month" / "este mes"
@@ -243,6 +247,8 @@ def _school_year(today: date) -> Period:
 
 @dataclass(frozen=True, slots=True)
 class Slot:
+    """Weekdays and time of day found in a question ("Saturday morning", "weekday evenings")."""
+
     weekdays: tuple[Weekday, ...]
     day_part: DayPart | None
 
@@ -362,6 +368,7 @@ class NamedThing:
 
 
 def person_keys(first: str, last: str, preferred: str = "") -> tuple[str, ...]:
+    """Lower-case ways a person may be named in a question: first, last, preferred and full name."""
     names = {first.lower(), last.lower()}
     if preferred:
         names.add(preferred.lower())
@@ -379,6 +386,10 @@ _GENERIC_PROGRAM_WORDS = frozenset([
 
 
 def program_keys(title: str) -> tuple[str, ...]:
+    """
+    Stemmed key words of a program title, minus generic words like "program", for matching "food pantry" to its
+    program.
+    """
     return tuple(sorted({stem(w) for w in normalize(title).split() if w not in _GENERIC_PROGRAM_WORDS and len(w) > 2}))
 
 
@@ -422,6 +433,8 @@ def match_program(text: str, programs: Sequence[NamedThing]) -> NamedThing | Non
 
 
 class Intent(Enum):
+    """What a question asks for; each value is the phrase echoed back as "I understood: …"."""
+
     MY_HOURS = "your service hours"
     MY_NEXT_SHIFT = "your upcoming shifts"
     RECOMMEND_SHIFTS = "shifts that suit you"
@@ -661,11 +674,14 @@ _HOW_TO_PHRASES = (
 
 
 def is_leader_only(intent: Intent) -> bool:
+    """True for questions only leaders may ask (anything about other people's records)."""
     return intent in _LEADER_ONLY
 
 
 @dataclass(frozen=True, slots=True)
 class ParsedQuestion:
+    """Everything understood from one question: the intent and any period, time slot, person or program mentioned."""
+
     text: str
     intent: Intent | None
     period: Period | None = None
@@ -780,6 +796,7 @@ def fuzzy_score(query: str, candidate: str) -> float | None:
 
 
 def rank_commands(query: str, labels: Iterable[str], limit: int = 6) -> list[tuple[float, str]]:
+    """Rank page and command names by how well they match what was typed, best first, for jump-to-page results."""
     ranked = [(score, label) for label in labels if (score := fuzzy_score(query, label)) is not None]
     ranked.sort(key=lambda pair: (-pair[0], pair[1]))
     return ranked[:limit]

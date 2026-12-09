@@ -32,10 +32,12 @@ class DisplayEnum(str, Enum):
 
     @property
     def english_label(self) -> str:
+        """The English label, used as the translation key (spelled-out words, not the code name)."""
         return _LABEL_OVERRIDES.get(self.value, self.name.replace("_", " ").title())
 
     @property
     def label(self) -> str:
+        """The label in the current interface language."""
         return tr(self.english_label)
 
 
@@ -65,6 +67,7 @@ class VolunteerStatus(DisplayEnum):
 
     @property
     def can_be_scheduled(self) -> bool:
+        """Only active volunteers can be signed up for shifts; applicants and archived people can't."""
         return self is VolunteerStatus.ACTIVE
 
 
@@ -102,6 +105,7 @@ class OpportunityStatus(DisplayEnum):
 
     @property
     def accepts_signups(self) -> bool:
+        """Only open programs accept sign-ups; drafts and closed programs don't."""
         return self is OpportunityStatus.OPEN
 
 
@@ -136,6 +140,7 @@ class UserRole(DisplayEnum):
 
     @property
     def is_leader(self) -> bool:
+        """Administrators and coordinators are leaders; volunteers see only their own records."""
         return self is not UserRole.VOLUNTEER
 
 
@@ -148,6 +153,7 @@ class DayPart(DisplayEnum):
 
     @property
     def sort_order(self) -> int:
+        """Morning, afternoon, evening order, for sorting availability in the order of the day."""
         return list(DayPart).index(self)
 
     @classmethod
@@ -216,6 +222,7 @@ class AccessNeed(DisplayEnum):
 
     @property
     def english_label(self) -> str:
+        """The English label of this access need, used as the translation key."""
         return _ACCESS_LABELS[self.value][0]
 
     @property
@@ -257,10 +264,12 @@ class Weekday(IntEnum):
 
     @property
     def label(self) -> str:
+        """The weekday's full name in the current language."""
         return weekday_name(int(self))
 
     @property
     def short_label(self) -> str:
+        """The weekday's three-letter name in the current language."""
         return weekday_name(int(self), short=True)
 
 

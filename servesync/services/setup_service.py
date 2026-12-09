@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 
 class SetupService(Service):
+    """First launch: create the first administrator, or load the demo organization."""
+
     def __init__(self, store: DataStore, clock: Clock, *, password_iterations: int) -> None:
         super().__init__(store, clock)
         self._iterations = password_iterations
@@ -34,6 +36,7 @@ class SetupService(Service):
         return not self._store.accounts.find_all()
 
     def create_first_admin(self, *, organization_name: str, username: str, password: str, confirm: str) -> Session:
+        """Create the organization's first administrator and sign them in; only possible while there are no accounts."""
         if not self.needs_setup():
             raise BusinessRuleError(tr("ServeSync is already set up. Sign in with an existing account."))
         name = validate_field(
@@ -55,6 +58,7 @@ class SetupService(Service):
         return Session(account.account_id or 0, account.username, account.role)
 
     def load_demo_data(self) -> SeedSummary:
+        """Load the demo organization; only into an empty database, so real records are never mixed with sample data."""
         if not self.needs_setup() or not self._store.is_empty():
             raise BusinessRuleError(tr("Demo data can only be loaded into a brand-new database."))
         return seed_demo_data(self._store, today=self._clock.now().date(), password_iterations=self._iterations)

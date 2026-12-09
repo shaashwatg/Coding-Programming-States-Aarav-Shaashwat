@@ -20,6 +20,8 @@ from servesync.ui.widgets.common import guarded
 
 
 class Page(QWidget):
+    """Base for every page: a key, title and icon, plus lazy refreshing when data changes while it's hidden."""
+
     key = ""
     title = ""
     icon_name = ""
@@ -61,12 +63,14 @@ class Page(QWidget):
             self._dirty = True
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 - Qt API
+        """Refresh the page if data changed while it was hidden."""
         super().showEvent(event)
         if self._dirty:
             self.reload()
 
     @guarded
     def reload(self) -> None:
+        """Refresh the page now."""
         self._dirty = False
         self.refresh()
 
@@ -80,6 +84,7 @@ class Page(QWidget):
         """Handle options passed by another page (for example, a pre-set filter)."""
 
     def focus_search(self) -> bool:
+        """Put the cursor in the page's search box (Ctrl+F); False if the page has none."""
         if self.search_box is None:
             return False
         self.search_box.setFocus(Qt.FocusReason.ShortcutFocusReason)

@@ -63,12 +63,15 @@ ALL_CANDIDATES = 100_000
 
 
 class TurnoutOutlook(Enum):
+    """Whether a shift is likely to get enough people, from expected turnout against capacity."""
+
     ON_TRACK = "ON_TRACK"
     WATCH = "WATCH"
     AT_RISK = "AT_RISK"
 
     @property
     def label(self) -> str:
+        """The outlook in words (On track, Watch, At risk), so it's never shown by color alone."""
         if self is TurnoutOutlook.ON_TRACK:
             return tr("On track")
         return tr("Watch") if self is TurnoutOutlook.WATCH else tr("At risk")
@@ -83,6 +86,7 @@ class ShiftForecast:
 
     @property
     def outlook(self) -> TurnoutOutlook:
+        """On track, Watch or At risk, from expected turnout against capacity."""
         return outlook_for(self.expected_turnout, self.overview.shift.capacity)
 
 
@@ -96,16 +100,20 @@ class PlanProposal:
 
     @property
     def volunteer(self) -> Volunteer:
+        """The volunteer Autopilot proposes."""
         return self.match.volunteer
 
 
 @dataclass(frozen=True, slots=True)
 class StaffingPlan:
+    """Autopilot's draft: proposed sign-ups and how many open spots there are in the window."""
+
     proposals: tuple[PlanProposal, ...]
     open_spots: int  # every open spot in the window, drafted or not
 
     @property
     def spots_left_open(self) -> int:
+        """Open spots Autopilot couldn't fill with a strong match, left for the coordinator to decide."""
         return self.open_spots - len(self.proposals)
 
 
@@ -211,6 +219,8 @@ def _can_take(already: Sequence[ShiftOverview], overview: ShiftOverview) -> bool
 
 
 class StaffingService(Service):
+    """Staffing Studio: Autopilot scheduling, the attendance forecast, and volunteers worth a personal invitation."""
+
     def __init__(
         self, store: DataStore, clock: Clock, *, matching: MatchingService, scheduling: SchedulingService
     ) -> None:

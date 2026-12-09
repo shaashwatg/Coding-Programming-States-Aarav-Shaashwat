@@ -26,6 +26,8 @@ from servesync.models import UserRole
 
 
 class Permission(Enum):
+    """Things a role may do; services check these, so the rules hold even if a screen forgets."""
+
     MANAGE_VOLUNTEERS = auto()
     MANAGE_OPPORTUNITIES = auto()
     MANAGE_SCHEDULE = auto()
@@ -80,12 +82,15 @@ class Session:
 
     @property
     def is_leader(self) -> bool:
+        """True for administrators and coordinators."""
         return self.role.is_leader
 
     def can(self, permission: Permission) -> bool:
+        """True if this person's role includes the permission."""
         return permission in ROLE_PERMISSIONS[self.role]
 
     def require(self, permission: Permission) -> None:
+        """Stop with a plain-language error if this person's role doesn't include the permission."""
         if not self.can(permission):
             raise PermissionDeniedError(
                 tr(
@@ -96,6 +101,7 @@ class Session:
             )
 
     def is_self(self, volunteer_id: int) -> bool:
+        """True if the record belongs to the signed-in volunteer."""
         return self.volunteer_id is not None and self.volunteer_id == volunteer_id
 
     def require_self_or(self, permission: Permission, volunteer_id: int) -> None:

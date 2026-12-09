@@ -122,6 +122,8 @@ def topic_html() -> str:
 
 @dataclass(frozen=True, slots=True)
 class PageHelp:
+    """The ? help for one page: its title and a few short points."""
+
     title: str
     points: tuple[str, ...]
 
@@ -163,7 +165,7 @@ PAGE_HELP: dict[str, PageHelp] = {
     "staffing": PageHelp(
         mark("Staffing Studio"),
         (
-            mark("Autopilot drafts sign-ups for the next two weeks; untick anyone, then choose Sign up selected."),
+            mark("Autopilot drafts sign-ups for the next two weeks; uncheck anyone, then choose Sign up selected."),
             mark("The attendance forecast shows which shifts may come up short, even if they look full."),
             mark("Worth a personal invitation lists regulars who have stopped coming."),
         ),
@@ -217,6 +219,7 @@ PAGE_HELP: dict[str, PageHelp] = {
 
 
 def page_help_html(key: str) -> str:
+    """A page's help as HTML in the current language."""
     help_ = PAGE_HELP.get(key)
     if help_ is None:
         return f"<p>{escape(tr('Press F1 for all help topics.'))}</p>"
@@ -226,6 +229,8 @@ def page_help_html(key: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class TourStep:
+    """One step of the first-run tour: the page to show, the control to outline, and what to say."""
+
     page: str  # the page to show for this step
     title: str
     text: str

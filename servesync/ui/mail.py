@@ -63,6 +63,7 @@ def compose(bcc: Iterable[str], subject: str, body: str) -> str:
 
 
 def thank_you_message(*, organization: str, program: str, when: str) -> tuple[str, str]:
+    """Subject and body of a thank-you email after a shift, in the current language."""
     subject = tr("Thank you for volunteering at {program}", program=program)
     body = tr(
         "Hello,\n\nThank you for volunteering at {program} on {when}. Your time makes a real "
@@ -76,6 +77,7 @@ def thank_you_message(*, organization: str, program: str, when: str) -> tuple[st
 
 
 def invitation_message(*, organization: str, program: str, when: str, location: str) -> tuple[str, str]:
+    """Subject and body of an email inviting someone to a shift."""
     subject = tr("Can you help at {program}?", program=program)
     body = tr(
         "Hello,\n\nWe still need volunteers for {program} on {when} at {location}, and we thought of "
@@ -90,6 +92,7 @@ def invitation_message(*, organization: str, program: str, when: str, location: 
 
 
 def roster_message(*, organization: str, program: str, when: str, location: str) -> tuple[str, str]:
+    """Subject and body of an email to everyone on a shift's roster."""
     subject = tr("About {program} on {when}", program=program, when=when)
     body = tr(
         "Hello,\n\nThis is a note for everyone signed up for {program} on {when} at {location}.\n\n\n\n"

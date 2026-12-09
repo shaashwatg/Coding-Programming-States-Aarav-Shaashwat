@@ -32,6 +32,8 @@ MAX_LOGGED_HOURS = 12.0
 
 @dataclass(slots=True)
 class HourLog:
+    """Hours a volunteer served on their own (outside a scheduled shift), waiting for or holding a leader's approval."""
+
     volunteer_id: int
     served_on: date
     hours: float
@@ -66,6 +68,8 @@ class HourLog:
 
 @dataclass(frozen=True, slots=True)
 class ShiftFeedback:
+    """A volunteer's 1–5 star rating and optional comment about a shift they attended."""
+
     assignment_id: int
     rating: int
     comment: str
@@ -85,11 +89,14 @@ class FeedbackSummary:
 
     @property
     def has_ratings(self) -> bool:
+        """True when at least one person has rated, so screens never show an average of nothing."""
         return self.count > 0
 
 
 @dataclass(frozen=True, slots=True)
 class WaiverSignature:
+    """Proof that a volunteer signed a waiver: the name they typed and when."""
+
     volunteer_id: int
     signed_name: str
     signed_at: datetime
@@ -98,6 +105,8 @@ class WaiverSignature:
 
 @dataclass(frozen=True, slots=True)
 class LeaderboardEntry:
+    """One row of the hours leaderboard; shows only a first name and last initial for privacy."""
+
     rank: int
     volunteer_id: int
     display_name: str  # first name and last initial only
@@ -139,6 +148,7 @@ class GroupSignup:
 
     @property
     def holds_spots(self) -> bool:
+        """True while the group's reservation still counts against the shift's capacity."""
         return self.status is not AssignmentStatus.CANCELLED
 
     @property

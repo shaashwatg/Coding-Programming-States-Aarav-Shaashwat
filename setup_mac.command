@@ -72,5 +72,5 @@ echo "Running the automated tests..."
 if python -m pytest; then
     finish "SUCCESS: ServeSync is set up on this Mac." 0
 else
-    finish "Some tests failed (see above). Tell Claude, or share setup_log.txt from this folder." 1
+    finish "Some tests failed (see above). Share setup_log.txt from this folder with your teammate." 1
 fi

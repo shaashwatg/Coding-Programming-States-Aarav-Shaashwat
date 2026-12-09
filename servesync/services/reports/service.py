@@ -16,6 +16,8 @@ from servesync.services.session import Permission, Session
 
 
 class ReportService(Service):
+    """Builds reports from the records, checks the filters, and applies who may see what."""
+
     def default_filters(self, kind: ReportKind, session: Session) -> ReportFilters:
         """Sensible starting filters: a service record covers the school year; others the last 30 days."""
         preset = DatePreset.SCHOOL_YEAR if kind is ReportKind.SERVICE_RECORD else DatePreset.LAST_30_DAYS

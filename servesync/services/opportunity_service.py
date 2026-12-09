@@ -54,6 +54,8 @@ PROGRAM_FIELDS = (
 
 
 class OpportunityService(Service):
+    """Programs and shifts: creating, publishing, closing, scheduling and repeating them."""
+
     def _shift_label(self, shift: Shift) -> str:
         """'Food Pantry, 2026-11-07 09:00': stored with each history line, so it reads well later."""
         title = self._store.opportunities.get(shift.opportunity_id).title
@@ -62,6 +64,7 @@ class OpportunityService(Service):
     # ---------------------------------------------------------- opportunities
 
     def create(self, session: Session, opportunity: Opportunity) -> Opportunity:
+        """Add a new program (leaders only); it starts as a draft volunteers can't see."""
         session.require(Permission.MANAGE_OPPORTUNITIES)
         if opportunity.opportunity_id is not None:
             raise BusinessRuleError(tr("This opportunity already exists."))
@@ -117,12 +120,14 @@ class OpportunityService(Service):
         return cancelled
 
     def delete(self, session: Session, opportunity_id: int) -> None:
+        """Delete a program; the database refuses if it has sign-up history, so hours are never lost."""
         session.require(Permission.DELETE_RECORDS)
         title = self._store.opportunities.get(opportunity_id).title
         self._store.opportunities.delete(opportunity_id)
         self._log(session.username, "REMOVED", "PROGRAM", opportunity_id, title)
 
     def get(self, session: Session, opportunity_id: int) -> Opportunity:
+        """One program; volunteers only see published ones, so a draft looks as if it doesn't exist."""
         opportunity = self._store.opportunities.get(opportunity_id)
         if not session.can(Permission.MANAGE_OPPORTUNITIES) and opportunity.status is not OpportunityStatus.OPEN:
             # Volunteers only ever see published programs; drafts look like they don't exist.
@@ -157,12 +162,14 @@ class OpportunityService(Service):
         logger.info("Photo set for opportunity #%s (%s bytes)", opportunity_id, len(jpeg))
 
     def remove_photo(self, session: Session, opportunity_id: int) -> None:
+        """Remove a program's photo (leaders only)."""
         session.require(Permission.MANAGE_OPPORTUNITIES)
         self._store.photos.delete(opportunity_id)
 
     # ----------------------------------------------------------------- shifts
 
     def add_shift(self, session: Session, shift: Shift) -> Shift:
+        """Add one shift to a program (leaders only); it must start in the future and pass the shift checks."""
         session.require(Permission.MANAGE_OPPORTUNITIES)
         if shift.shift_id is not None:
             raise BusinessRuleError(tr("This shift already exists."))
@@ -204,6 +211,10 @@ class OpportunityService(Service):
         return created
 
     def update_shift(self, session: Session, shift: Shift) -> Shift:
+        """
+        Change a shift's details before it starts; capacity can't drop below the people already signed up,
+        and ages and clashes are re-checked.
+        """
         session.require(Permission.MANAGE_OPPORTUNITIES)
         if shift.shift_id is None:
             raise BusinessRuleError(tr("Add the shift before editing it."))
@@ -295,6 +306,7 @@ class OpportunityService(Service):
     def upcoming_schedule(
         self, session: Session, *, days: int = 14, only_with_openings: bool = False
     ) -> list[ShiftOverview]:
+        """Shifts starting in the next ``days`` days (1 to 366), optionally only those with open spots."""
         days = validate_field("days", parse_int, days, tr("Days"), minimum=1, maximum=366)
         now = self._clock.now()
         return self.schedule(

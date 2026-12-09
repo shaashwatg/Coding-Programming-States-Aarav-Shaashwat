@@ -36,6 +36,7 @@ class CertificatesPanel(Panel):
         self.body.addLayout(self._rows)
 
     def refresh(self) -> None:
+        """List the milestone certificates the volunteer can save."""
         clear_layout(self._rows)
         services, session = self._ctx.services, self._ctx.session
         volunteer_id = session.volunteer_id or 0
@@ -117,6 +118,7 @@ class VerifyDialog(QDialog):
         column.addWidget(buttons)
 
     def check(self) -> None:
+        """Look up a verification code and show what the document said, or why the code isn't valid."""
         self.problem.hide()
         self.answer.setText("")
         set_prop(self.code, "invalid", False)

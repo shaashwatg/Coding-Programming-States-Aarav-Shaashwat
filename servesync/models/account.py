@@ -63,4 +63,5 @@ class UserAccount:
         errors.raise_if_any()
 
     def is_locked(self, now: datetime | None = None) -> bool:
+        """True while a lockout from too many wrong passwords is still in force."""
         return self.locked_until is not None and self.locked_until > (now or datetime.now())

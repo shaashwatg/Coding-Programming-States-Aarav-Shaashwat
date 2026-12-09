@@ -62,6 +62,11 @@ class KioskPerson:
 
 @dataclass(frozen=True, slots=True)
 class KioskResult:
+    """
+    What the check-in kiosk shows after a tap: the person's first name, whether they checked in or out, and the
+    hours counted.
+    """
+
     given_name: str
     checked_out: bool  # False = just checked in
     hours: float | None  # set on check-out
@@ -75,7 +80,10 @@ def _first_name_and_initial(full_name: str) -> str:
 
 
 class AttendanceService(Service):
+    """Attendance: rosters, check-in, no-shows, walk-ins, hours served, and the kiosk."""
+
     def roster(self, session: Session, shift_id: int, *, include_cancelled: bool = False) -> list[RosterEntry]:
+        """Everyone signed up for a shift, grouped by role, for taking attendance (leaders only)."""
         session.require(Permission.RECORD_ATTENDANCE)
         return self._store.assignments.roster(shift_id, include_cancelled=include_cancelled)
 
@@ -100,6 +108,7 @@ class AttendanceService(Service):
         return saved
 
     def mark_no_show(self, session: Session, assignment_id: int) -> Assignment:
+        """Record that someone didn't come; this lowers their reliability score used by Smart Match."""
         session.require(Permission.RECORD_ATTENDANCE)
         signup = self._store.assignments.get(assignment_id)
         if signup.status is AssignmentStatus.CANCELLED:

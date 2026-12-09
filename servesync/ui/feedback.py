@@ -59,6 +59,10 @@ class Announcer(QObject):
         self._timer.timeout.connect(self.flush)
 
     def announce(self, message: str, *, assertive: bool = False) -> None:
+        """
+        Read a message aloud through the screen reader without moving focus; ``assertive`` interrupts for
+        urgent news.
+        """
         text = " ".join(message.split())
         if not text:
             return
@@ -131,10 +135,12 @@ class Toast(QFrame):
 
     @property
     def is_timed(self) -> bool:
+        """True if the message closes by itself after a few seconds."""
         return self._duration is not None
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
         # Pause while someone is reading (pointer over it, or its button focused).
+        """Pause the countdown while the pointer is over the message, so slow readers can finish it."""
         if self._duration is not None:
             if event.type() in (QEvent.Type.Enter, QEvent.Type.FocusIn):
                 self._timer.stop()
@@ -143,6 +149,7 @@ class Toast(QFrame):
         return False
 
     def dismiss(self) -> None:
+        """Close the message now."""
         self._timer.stop()
         self.hide()
         self.closed.emit(self)
@@ -163,6 +170,7 @@ class ToastHost(QObject):
         window.installEventFilter(self)
 
     def show_message(self, message: str) -> Toast:
+        """Show a message in the corner, closing the oldest if too many are open."""
         while len(self.toasts) >= MAX_TOASTS:
             self.toasts[0].dismiss()
         toast = Toast(message, self._window)
@@ -192,6 +200,7 @@ class ToastHost(QObject):
                 toast.move(target)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        """Keep messages in the corner when the window is resized."""
         if watched is self._window and event.type() == QEvent.Type.Resize:
             self._layout()
         return False

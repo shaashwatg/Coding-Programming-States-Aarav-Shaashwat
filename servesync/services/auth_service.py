@@ -37,6 +37,8 @@ GENERIC_FAILURE = mark("The username or password is incorrect.")
 
 
 class AuthService(Service):
+    """Sign-in and accounts: password checks with lockout, password changes and resets, and account management."""
+
     def __init__(self, store: DataStore, clock: Clock, *, password_iterations: int = DEFAULT_ITERATIONS) -> None:
         super().__init__(store, clock)
         self._iterations = password_iterations
@@ -126,6 +128,10 @@ class AuthService(Service):
         role: UserRole,
         volunteer_id: int | None = None,
     ) -> UserAccount:
+        """
+        Create a sign-in account (administrators only); a volunteer account must belong to an existing
+        volunteer, and the password must be strong.
+        """
         session.require(Permission.MANAGE_ACCOUNTS)
         needs_volunteer = role is UserRole.VOLUNTEER
         if needs_volunteer and (volunteer_id is None or not self._store.volunteers.exists(volunteer_id)):
@@ -143,6 +149,7 @@ class AuthService(Service):
         return saved
 
     def set_account_active(self, session: Session, account_id: int, active: bool) -> None:
+        """Enable or disable an account (administrators only); disabling keeps the account's history."""
         session.require(Permission.MANAGE_ACCOUNTS)
         account = self._store.accounts.get(account_id)
         if not active:
@@ -159,10 +166,12 @@ class AuthService(Service):
         self._log(session.username, "STATUS", "ACCOUNT", account_id, account.username, details)
 
     def list_accounts(self, session: Session) -> list[UserAccount]:
+        """Every sign-in account (administrators only)."""
         session.require(Permission.MANAGE_ACCOUNTS)
         return self._store.accounts.find_all()
 
     def current_account(self, session: Session) -> UserAccount:
+        """The signed-in person's own account record."""
         try:
             return self._store.accounts.get(session.account_id)
         except RecordNotFoundError as exc:

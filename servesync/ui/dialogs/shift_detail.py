@@ -69,6 +69,7 @@ ROSTER_TAB, MATCH_TAB = 0, 1
 
 
 def status_color(status: AssignmentStatus) -> str | None:
+    """Color for an attendance status, always shown next to its word."""
     palette = current_palette()
     return {
         AssignmentStatus.ATTENDED: palette.success,
@@ -203,6 +204,8 @@ class VolunteerPickerDialog(QDialog):
 
 
 class ShiftDetailDialog(QDialog):
+    """The shift workspace: roster and attendance on one tab, Smart Match on the other."""
+
     def __init__(
         self, ctx: AppContext, shift_id: int, *, start_tab: int = ROSTER_TAB, parent: QWidget | None = None
     ) -> None:
@@ -234,19 +237,17 @@ class ShiftDetailDialog(QDialog):
         tools = QHBoxLayout()
         tools.setContentsMargins(0, 4, 0, 4)
         tools.setSpacing(8)
-        self.announce_button = make_button(tr("Announce..."), on_click=self._announce, icon="megaphone")
+        self.announce_button = make_button(tr("Announce…"), on_click=self._announce, icon="megaphone")
         self.announce_button.setToolTip(tr("Post a note for everyone signed up for this shift"))
-        self.sheet_button = make_button(tr("Print sign-in sheet..."), on_click=self._sign_in_sheet, icon="printer")
+        self.sheet_button = make_button(tr("Print sign-in sheet…"), on_click=self._sign_in_sheet, icon="printer")
         self.sheet_button.setToolTip(tr("A paper fallback, saved as a PDF"))
-        self.calendar_button = make_button(
-            tr("Add to calendar..."), on_click=self._add_to_calendar, icon="calendar-plus"
-        )
+        self.calendar_button = make_button(tr("Add to calendar…"), on_click=self._add_to_calendar, icon="calendar-plus")
         self.email_button = make_menu_button(
             tr("Email"), tooltip=tr("Write to volunteers in your mail app"), icon="mail"
         )
         email_menu = QMenu(self.email_button)
-        self.email_everyone_action = email_menu.addAction(tr("Everyone signed up..."), self._email_everyone)
-        self.thank_action = email_menu.addAction(tr("Thank everyone who came..."), self._thank_attendees)
+        self.email_everyone_action = email_menu.addAction(tr("Everyone signed up…"), self._email_everyone)
+        self.thank_action = email_menu.addAction(tr("Thank everyone who came…"), self._thank_attendees)
         self.email_button.setMenu(email_menu)
         for button in (self.announce_button, self.email_button, self.sheet_button, self.calendar_button):
             tools.addWidget(button)
@@ -324,7 +325,7 @@ class ShiftDetailDialog(QDialog):
         self.groups_label = make_label(tr("Groups"), "strong")
         groups_row.addWidget(self.groups_label)
         groups_row.addStretch(1)
-        self.add_group_button = make_button(tr("Add group..."), on_click=self._add_group, icon="users")
+        self.add_group_button = make_button(tr("Add group…"), on_click=self._add_group, icon="users")
         self.group_attended_button = make_button(tr("Group attended"), on_click=self._group_attended)
         self.cancel_group_button = make_button(tr("Cancel group"), on_click=self._cancel_group)
         for button in (self.add_group_button, self.group_attended_button, self.cancel_group_button):
@@ -335,14 +336,14 @@ class ShiftDetailDialog(QDialog):
         roster_layout.addWidget(self.groups)
 
         actions = QHBoxLayout()
-        self.sign_up_button = make_button(tr("Sign up a volunteer..."), kind="primary", on_click=self._sign_up)
+        self.sign_up_button = make_button(tr("Sign up a volunteer…"), kind="primary", on_click=self._sign_up)
         self.cancel_button = make_button(tr("Cancel sign-up"), on_click=self._cancel)
-        self.attended_button = make_button(tr("Mark attended..."), on_click=self._attended)
+        self.attended_button = make_button(tr("Mark attended…"), on_click=self._attended)
         self.no_show_button = make_button(tr("Mark no-show"), on_click=self._no_show)
         self.everyone_button = make_button(tr("Check in everyone"), on_click=self._check_in_everyone)
-        self.walk_in_button = make_button(tr("Record walk-in..."), on_click=self._walk_in)
-        self.roles_button = make_button(tr("Edit roles..."), on_click=self._edit_roles)
-        self.change_role_button = make_button(tr("Change role..."), on_click=self._change_role)
+        self.walk_in_button = make_button(tr("Record walk-in…"), on_click=self._walk_in)
+        self.roles_button = make_button(tr("Edit roles…"), on_click=self._edit_roles)
+        self.change_role_button = make_button(tr("Change role…"), on_click=self._change_role)
         for button in (self.sign_up_button, self.cancel_button, self.roles_button, self.change_role_button):
             actions.addWidget(button)
         actions.addStretch(1)
@@ -386,7 +387,7 @@ class ShiftDetailDialog(QDialog):
         self.match_message = make_label("", "muted", wrap=True)
         message_row.addWidget(self.match_message, 1)
         self.invite_button = make_button(
-            tr("Invite them by email..."), kind="secondary", on_click=self._invite_matches, icon="mail"
+            tr("Invite them by email…"), kind="secondary", on_click=self._invite_matches, icon="mail"
         )
         self.invite_button.setToolTip(tr("Opens one email to these volunteers in your mail app (in Bcc)"))
         message_row.addWidget(self.invite_button)

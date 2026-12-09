@@ -64,6 +64,10 @@ class ErrorCollector:
         self._errors: dict[str, str] = {}
 
     def check(self, field: str, validator: Callable[..., T], value: Any, *args: Any, **kwargs: Any) -> T:
+        """
+        Run one validator; on failure, remember its message under ``field`` and return the input unchanged
+        so checking can continue.
+        """
         try:
             return validator(value, *args, **kwargs)
         except InvalidInputError as exc:
@@ -76,9 +80,11 @@ class ErrorCollector:
 
     @property
     def has_errors(self) -> bool:
+        """True once any field has failed a check."""
         return bool(self._errors)
 
     def raise_if_any(self) -> None:
+        """Raise one ValidationError listing every problem found, so a form can show them all at once."""
         if self._errors:
             raise ValidationError(self._errors)
 

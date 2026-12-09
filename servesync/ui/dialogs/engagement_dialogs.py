@@ -93,6 +93,7 @@ class WaiverDialog(FormDialog):
         self.resize(640, 620)
 
     def submit(self) -> bool:
+        """Sign the waiver with the typed name."""
         self._ctx.services.engagement.sign_waiver(self._ctx.session, self._volunteer_id, self.signature.text())
         return True
 
@@ -154,6 +155,7 @@ class LogHoursDialog(FormDialog):
         self.resize(600, 560)
 
     def submit(self) -> bool:
+        """Send the self-reported hours for a leader to review."""
         self._ctx.services.engagement.log_hours(
             self._ctx.session,
             self._ctx.session.volunteer_id or 0,
@@ -225,6 +227,7 @@ class FeedbackDialog(FormDialog):
         self.resize(640, 460)
 
     def submit(self) -> bool:
+        """Save the star rating and comment."""
         self._ctx.services.engagement.give_feedback(
             self._ctx.session,
             self._assignment_id,
@@ -269,6 +272,7 @@ class ProgramFeedbackDialog(QDialog):
 
 
 def describe_rating(count: int, average: float) -> str:
+    """Ratings in words, such as "4.6 out of 5 from 12 ratings", or "No ratings yet" when there are none."""
     if count == 0:
         return tr("No ratings yet.")
     return tr_n(
@@ -332,7 +336,7 @@ class HourReviewDialog(QDialog):
         row = QHBoxLayout()
         row.setSpacing(8)
         self.approve_button = make_button(tr("Approve"), kind="primary", on_click=self._approve, icon="check")
-        self.decline_button = make_button(tr("Decline..."), on_click=self._decline)
+        self.decline_button = make_button(tr("Decline…"), on_click=self._decline)
         row.addWidget(self.approve_button)
         row.addWidget(self.decline_button)
         row.addStretch(1)
@@ -342,6 +346,7 @@ class HourReviewDialog(QDialog):
         self.reload()
 
     def reload(self) -> None:
+        """Show the self-reported hours waiting for review, keeping the current selection."""
         self.table.set_records(
             self._ctx.services.engagement.pending_logs(self._ctx.session), keep_selection=lambda log: log.log_id
         )
@@ -428,6 +433,7 @@ class GroupDialog(FormDialog):
         self.resize(600, 660)
 
     def submit(self) -> bool:
+        """Reserve spots on the shift for the group."""
         self._ctx.services.scheduling.add_group(
             self._ctx.session,
             self._shift_id,

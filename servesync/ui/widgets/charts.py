@@ -74,6 +74,7 @@ class ChartView(QWidget):
     # ------------------------------------------------------------ data
 
     def set_series(self, series: ChartSeries, *, animated: bool = True) -> None:
+        """Show a new data series, optionally growing the bars in (unless Reduce motion is on)."""
         self._series = series
         self._current = -1
         self.setAccessibleName(series.title)
@@ -97,24 +98,29 @@ class ChartView(QWidget):
 
     @property
     def series(self) -> ChartSeries | None:
+        """The series on show, or None before any data arrives."""
         return self._series
 
     @property
     def current_index(self) -> int:
+        """Index of the bar or point selected with the keyboard (-1 for none)."""
         return self._current
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Preferred size, taller for more bars."""
         if self._series is None or self._series.style == "line":
             return QSize(480, LINE_HEIGHT)
         rows = max(len(self._series.values), 1)
         return QSize(480, 40 + rows * (BAR_HEIGHT + BAR_GAP))
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Smallest size that still shows every bar's label."""
         return QSize(320, self.sizeHint().height())
 
     # ------------------------------------------------------------ keyboard
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt API
+        """Arrow keys move between bars and Home/End jump to the ends, each read aloud."""
         count = len(self._series.values) if self._series else 0
         if not count:
             super().keyPressEvent(event)
@@ -136,6 +142,7 @@ class ChartView(QWidget):
         event.accept()
 
     def select(self, index: int) -> None:
+        """Select a bar or point and announce its value."""
         if self._series is None or not 0 <= index < len(self._series.values):
             return
         self._current = index
@@ -143,6 +150,7 @@ class ChartView(QWidget):
         self.item_focused.emit(self.describe_item(index))
 
     def describe_item(self, index: int) -> str:
+        """One bar or point in words, for screen readers and tooltips."""
         assert self._series is not None
         series = self._series
         return tr(
@@ -154,14 +162,17 @@ class ChartView(QWidget):
         )
 
     def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 - Qt API
+        """Redraw to show the focus outline."""
         super().focusInEvent(event)
         self.update()
 
     def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 - Qt API
+        """Redraw to remove the focus outline."""
         super().focusOutEvent(event)
         self.update()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """Highlight the bar under the pointer and show its value."""
         for index, box in enumerate(self._hit_boxes):
             if box.contains(event.position()):
                 QToolTip.showText(event.globalPosition().toPoint(), self.describe_item(index), self)
@@ -169,6 +180,7 @@ class ChartView(QWidget):
         QToolTip.hideText()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """Select the bar or point that was clicked."""
         for index, box in enumerate(self._hit_boxes):
             if box.contains(event.position()):
                 self.setFocus(Qt.FocusReason.MouseFocusReason)
@@ -179,6 +191,7 @@ class ChartView(QWidget):
     # ------------------------------------------------------------ painting
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the chart and remember where each bar is, for clicks and hover."""
         painter = QPainter(self)
         try:
             self._hit_boxes = paint_series(

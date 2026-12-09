@@ -79,10 +79,12 @@ class TourGuide(QFrame):
     # ------------------------------------------------------------- steps
 
     def start(self) -> None:
+        """Show the tour from its first step."""
         self.show()
         self.show_step(0)
 
     def show_step(self, index: int) -> None:
+        """Show one step: open its page, outline its control, and read it aloud."""
         self._index = max(0, min(index, len(self._steps) - 1))
         step = self._steps[self._index]
         self._go_to(step.page)
@@ -133,11 +135,13 @@ class TourGuide(QFrame):
         self.outline.raise_()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        """Keep the tour card in the corner when the window is resized."""
         if watched is self._window and event.type() == QEvent.Type.Resize:
             self.reposition()
         return super().eventFilter(watched, event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt API
+        """Enter goes to the next step and Esc ends the tour."""
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._next()
             return

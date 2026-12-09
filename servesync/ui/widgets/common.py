@@ -75,6 +75,7 @@ class ErrorLabel(QLabel):
         self.setText(text)
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt API
+        """Show an error with its warning icon, so it never relies on color alone; empty text hides it."""
         self._message = text
         if not text:
             super().setText("")
@@ -91,10 +92,12 @@ class ErrorLabel(QLabel):
         self.setAccessibleName(text)
 
     def text(self) -> str:
+        """The message without the icon, for tests and screen readers."""
         return self._message
 
 
 def make_label(text: str = "", role: str | None = None, *, wrap: bool = False, selectable: bool = False) -> QLabel:
+    """A label with a text role from the design system (title, section, hint, error...)."""
     label = ErrorLabel(text) if role in ERROR_ROLES else QLabel(text)
     if role:
         label.setProperty("role", role)
@@ -176,6 +179,10 @@ def make_button(
     on_click: Callable[[], object] | None = None,
     icon: str | None = None,
 ) -> QPushButton:
+    """
+    A button with a style kind (primary, secondary, link...), an optional tooltip that's also read aloud, and a
+    click handler.
+    """
     button = QPushButton(text)
     if kind:
         button.setProperty("kind", kind)
@@ -274,16 +281,19 @@ class Panel(QFrame):
         outer.addLayout(self.body, 1)
 
     def set_title(self, title: str) -> None:
+        """Change the panel's heading."""
         if self.heading is not None:
             self.heading.setText(title)
             self.heading.setAccessibleName(title)
 
     def set_subtitle(self, text: str) -> None:
+        """Change the line under the heading; empty text hides it."""
         if self.subheading is not None:
             self.subheading.setText(text)
             self.subheading.setVisible(bool(text))
 
     def add_action(self, widget: QWidget) -> None:
+        """Add a button or link to the right end of the panel's heading row."""
         if self._header is not None:
             self._header.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -323,10 +333,12 @@ class PageHeader(QWidget):
             row.addWidget(action, 0, Qt.AlignmentFlag.AlignTop)
 
     def set_title(self, title: str) -> None:
+        """Change the page title."""
         self.title.setText(title)
         self.title.setAccessibleName(title)
 
     def set_instructions(self, text: str) -> None:
+        """Change the instructions under the title; empty text hides them."""
         self.instructions.setText(text)
         self.instructions.setVisible(bool(text))
 
@@ -354,6 +366,7 @@ class ImpactStrip(QWidget):
             self.tiles.append(tile)
 
     def set_figures(self, figures: Sequence[tuple[str, str, bool]]) -> None:
+        """Fill the key-figure tiles: value, label, and whether each needs attention."""
         for (value, label, attention), tile in zip(figures, self.tiles, strict=True):
             tile.set_figure(value, label, attention)
 
@@ -377,10 +390,12 @@ class EnumComboBox(QComboBox, Generic[E]):
             self.addItem(text, str(member.value))
 
     def value(self) -> E | None:
+        """The chosen enum member, or None for "All"."""
         code = self.currentData()
         return self._enum(code) if code not in (None, "") else None
 
     def set_value(self, member: E | None) -> None:
+        """Choose an enum member, or None for "All"."""
         index = self.findData("" if member is None else str(member.value))
         self.setCurrentIndex(max(index, 0))
 
@@ -404,18 +419,22 @@ def clear_layout(layout: QLayout) -> None:
 
 
 def to_qdate(day: date) -> QDate:
+    """Convert a Python date for Qt's date widgets."""
     return QDate(day.year, day.month, day.day)
 
 
 def from_qdate(day: QDate) -> date:
+    """Convert a Qt date back to a Python date."""
     return date(day.year(), day.month(), day.day())
 
 
 def from_qtime(moment: QTime) -> time:
+    """Convert a Qt time to a Python time (to the minute)."""
     return time(moment.hour(), moment.minute())
 
 
 def to_qtime(moment: time) -> QTime:
+    """Convert a Python time for Qt's time widgets."""
     return QTime(moment.hour, moment.minute)
 
 
@@ -429,6 +448,7 @@ def format_when(start: datetime, end: datetime | None = None) -> str:
 
 
 def format_date(day: date) -> str:
+    """A date in the current language's short style."""
     return format_day(day)
 
 
@@ -437,10 +457,12 @@ def _clock(moment: datetime) -> str:
 
 
 def format_hours(hours: float) -> str:
+    """Hours with "h", dropping ".0" for whole hours ("3 h", "2.5 h")."""
     return f"{hours:,.1f} h" if hours % 1 else f"{hours:,.0f} h"
 
 
 def format_money(amount: float) -> str:
+    """Dollars, without cents from $1,000 up so large figures stay readable."""
     return f"${amount:,.0f}" if amount >= 1000 else f"${amount:,.2f}"
 
 
@@ -480,6 +502,7 @@ def _message_box(parent: QWidget | None, title: str, text: str, icon_name: str, 
 
 
 def show_error(parent: QWidget | None, error: BaseException, title: str = "") -> None:
+    """Show an error in a message box; validation errors list every problem."""
     if isinstance(error, ValidationError):
         text = "\n".join(f"• {message}" for message in error.errors.values())
     elif isinstance(error, ServeSyncError):
@@ -491,6 +514,7 @@ def show_error(parent: QWidget | None, error: BaseException, title: str = "") ->
 
 
 def inform(parent: QWidget | None, title: str, text: str) -> None:
+    """Show an information message box."""
     QMessageBox.information(parent, title, text)
 
 

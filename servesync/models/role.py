@@ -54,6 +54,7 @@ class ShiftRole:
 
     @property
     def is_general(self) -> bool:
+        """True for the single unnamed role of a shift that isn't split into jobs."""
         return not self.name
 
     @property
@@ -78,8 +79,10 @@ class RoleOverview:
 
     @property
     def open_spots(self) -> int:
+        """Spots still free in this role (never negative)."""
         return max(self.role.capacity - self.filled, 0)
 
     @property
     def is_full(self) -> bool:
+        """True when the role has as many people as it needs."""
         return self.filled >= self.role.capacity

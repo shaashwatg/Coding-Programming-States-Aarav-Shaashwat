@@ -51,11 +51,13 @@ from servesync.ui.widgets.table import PERSON, TAG, Column, RecordTable
 
 
 def describe_availability(volunteer: Volunteer) -> str:
+    """Availability in words, such as "Mon Evening, Sat Morning"."""
     slots = volunteer.sorted_availability()
     return ", ".join(slot.label for slot in slots) if slots else tr("Not listed yet")
 
 
 def describe_participation(stats: VolunteerParticipation | None) -> str:
+    """Attendance in words, or "No shifts yet" for newcomers."""
     if stats is None or (stats.shifts_attended == 0 and stats.no_shows == 0 and stats.upcoming_shifts == 0):
         return tr("No shifts yet.")
     reliability = (
@@ -108,6 +110,7 @@ class VolunteerProfileCard(Panel):
         stats: VolunteerParticipation | None,
         extra: list[tuple[str, str]] | None = None,
     ) -> None:
+        """Fill the profile card for the selected volunteer."""
         self.avatar.set_name(volunteer.full_name)
         self.name.setText(volunteer.name_with_pronouns)
         self.tag.set_tag(volunteer.status.label, status_tone(volunteer.status))
@@ -160,6 +163,8 @@ class VolunteerProfileCard(Panel):
 
 
 class VolunteersPage(Page):
+    """Volunteers: search, filter, approve, archive, import and edit volunteers."""
+
     key = "volunteers"
     title = mark("Volunteers")
     icon_name = "users"
@@ -177,7 +182,7 @@ class VolunteersPage(Page):
                 [
                     self._review_button(),
                     make_button(
-                        tr("Import..."), tooltip=tr("Add many volunteers from a CSV file"), on_click=self._import
+                        tr("Import…"), tooltip=tr("Add many volunteers from a CSV file"), on_click=self._import
                     ),
                 ],
             )
@@ -295,6 +300,7 @@ class VolunteersPage(Page):
         return stats.total_hours if stats else 0.0
 
     def apply_options(self, **options: Any) -> None:
+        """Apply a filter passed by another page (for example, show applicants)."""
         status = options.get("status")
         if status:
             self.status_filter.set_value(VolunteerStatus(status))
@@ -305,6 +311,7 @@ class VolunteersPage(Page):
         dialog.exec()
 
     def refresh(self) -> None:
+        """Reload the volunteers that match the filters."""
         services, session = self.ctx.services, self.ctx.session
         current_skill = self.skill_filter.currentData()
         self.skill_filter.blockSignals(True)

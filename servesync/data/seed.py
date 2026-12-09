@@ -223,6 +223,8 @@ LAPSED_START, LAPSED_STEP, LAPSED_COUNT = 5, 9, 3
 
 @dataclass(frozen=True, slots=True)
 class SeedSummary:
+    """How many records the demo data created, printed by the developer tools."""
+
     volunteers: int
     opportunities: int
     shifts: int

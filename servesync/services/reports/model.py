@@ -35,6 +35,7 @@ class ReportKind(Enum):
 
     @property
     def label(self) -> str:
+        """The report's name in the current language."""
         return tr(_KIND_TEXT[self][0])
 
     @property
@@ -44,6 +45,7 @@ class ReportKind(Enum):
 
     @property
     def for_leaders(self) -> bool:
+        """True for reports about the whole organization; the service record is about one person."""
         return self is not ReportKind.SERVICE_RECORD
 
     @property
@@ -94,6 +96,7 @@ class ReportSection(Enum):
 
     @property
     def label(self) -> str:
+        """The section's name in the current language."""
         return tr(self.value)
 
 
@@ -110,6 +113,7 @@ class DatePreset(Enum):
 
     @property
     def label(self) -> str:
+        """The period's name in the current language ("This school year")."""
         return tr(self.value)
 
     def resolve(self, today: date) -> tuple[date, date]:
@@ -141,6 +145,7 @@ class ValueKind(Enum):
 
     @property
     def is_numeric(self) -> bool:
+        """True for values that can be added up, charted and right-aligned."""
         return self in (ValueKind.COUNT, ValueKind.HOURS, ValueKind.PERCENT, ValueKind.MONEY)
 
 
@@ -163,6 +168,8 @@ def format_value(kind: ValueKind, value: object) -> str:
 
 @dataclass(frozen=True, slots=True)
 class ReportColumn:
+    """One column of a report table: its key, English label, and kind of value (text, count, hours, money...)."""
+
     key: str
     label: str  # English; shown through ``title`` in the current language
     kind: ValueKind = ValueKind.TEXT
@@ -171,6 +178,7 @@ class ReportColumn:
 
     @property
     def title(self) -> str:
+        """The column heading in the current language."""
         return tr(self.label)
 
 
@@ -206,9 +214,11 @@ class ReportFilters:
 
     @property
     def days(self) -> int:
+        """Number of days in the period, counting both ends."""
         return (self.end - self.start).days + 1
 
     def describe(self) -> str:
+        """The period written out for headings and exports, such as "Oct 1, 2026 – Oct 31, 2026"."""
         return f"{format_value(ValueKind.DATE, self.start)} – {format_value(ValueKind.DATE, self.end)}"
 
 
@@ -234,11 +244,14 @@ class ChartSeries:
 
     @property
     def is_empty(self) -> bool:
+        """True when there's nothing to chart (no values, or all zero), so the screen shows a message instead."""
         return not self.values or all(value == 0 for value in self.values)
 
 
 @dataclass(frozen=True, slots=True)
 class Report:
+    """A finished report: figures, insights, chart series and table rows, ready to show, export or print."""
+
     kind: ReportKind
     title: str
     filters: ReportFilters
@@ -254,9 +267,11 @@ class Report:
 
     @property
     def is_empty(self) -> bool:
+        """True when no rows matched the filters."""
         return not self.rows
 
     def column(self, key: str) -> ReportColumn:
+        """The column with this key; raises KeyError if the report has none."""
         for column in self.columns:
             if column.key == key:
                 return column

@@ -28,6 +28,11 @@ from servesync.models import (
 class EngagementRepository(Repository):
     # ------------------------------------------------------------ hour logs
 
+    """
+    Volunteer engagement records: self-reported hours, shift feedback, waiver signatures, attendance
+    confirmations, leaderboard opt-ins and group sign-ups.
+    """
+
     _LOG_SELECT = f"""
         SELECT h.*, {display_name_sql("v")} AS volunteer_name, COALESCE(o.title, '') AS opportunity_title
         FROM hour_logs AS h
@@ -36,6 +41,7 @@ class EngagementRepository(Repository):
     """
 
     def add_log(self, log: HourLog) -> HourLog:
+        """Save a volunteer's self-reported hours, waiting for a leader's review."""
         self._require_new(log.log_id, "hour log")
         cursor = self._db.execute(
             """
@@ -59,33 +65,39 @@ class EngagementRepository(Repository):
         return self.get_log(int(cursor.lastrowid or 0))
 
     def get_log(self, log_id: int) -> HourLog:
+        """One self-reported hours entry by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one(f"{self._LOG_SELECT} WHERE h.log_id = ?", (log_id,))
         if row is None:
             raise RecordNotFoundError(mark("Hour log"), log_id)
         return self._to_log(row)
 
     def review_log(self, log_id: int, status: HourLogStatus, reviewed_by: str, at: datetime, response: str) -> None:
+        """Record a leader's decision on self-reported hours, who made it, when, and any reply."""
         self._db.execute(
             "UPDATE hour_logs SET status = ?, reviewed_by = ?, reviewed_at = ?, response = ? WHERE log_id = ?",
             (status.value, reviewed_by, datetime_to_db(at), response, log_id),
         )
 
     def delete_log(self, log_id: int) -> None:
+        """Remove a self-reported hours entry (only allowed while it's still pending)."""
         self._db.execute("DELETE FROM hour_logs WHERE log_id = ?", (log_id,))
 
     def logs_for(self, volunteer_id: int) -> list[HourLog]:
+        """A volunteer's self-reported hours, newest first."""
         rows = self._db.query_all(
             f"{self._LOG_SELECT} WHERE h.volunteer_id = ? ORDER BY h.served_on DESC, h.log_id DESC", (volunteer_id,)
         )
         return [self._to_log(row) for row in rows]
 
     def logs_with_status(self, status: HourLogStatus) -> list[HourLog]:
+        """Every self-reported hours entry in one status (for example, all waiting for review)."""
         rows = self._db.query_all(
             f"{self._LOG_SELECT} WHERE h.status = ? ORDER BY h.submitted_at, h.log_id", (status.value,)
         )
         return [self._to_log(row) for row in rows]
 
     def approved_hours(self, volunteer_id: int, *, start: date | None = None, end: date | None = None) -> float:
+        """Total approved self-reported hours for a volunteer, optionally within a date range."""
         sql = "SELECT ROUND(COALESCE(SUM(hours), 0), 2) FROM hour_logs WHERE volunteer_id = ? AND status = 'APPROVED'"
         params: list[object] = [volunteer_id]
         if start is not None:
@@ -127,6 +139,7 @@ class EngagementRepository(Repository):
     """
 
     def save_feedback(self, assignment_id: int, rating: int, comment: str, at: datetime) -> None:
+        """Save or replace a volunteer's rating and comment for a shift they attended."""
         self._db.execute(
             """
             INSERT INTO shift_feedback (assignment_id, rating, comment, submitted_at) VALUES (?, ?, ?, ?)
@@ -137,16 +150,19 @@ class EngagementRepository(Repository):
         )
 
     def feedback_for_assignment(self, assignment_id: int) -> ShiftFeedback | None:
+        """The feedback left for one sign-up, if any."""
         row = self._db.query_one(f"{self._FEEDBACK_SELECT} WHERE f.assignment_id = ?", (assignment_id,))
         return self._to_feedback(row) if row else None
 
     def feedback_for_program(self, opportunity_id: int) -> list[ShiftFeedback]:
+        """All feedback for a program's shifts, newest first."""
         rows = self._db.query_all(
             f"{self._FEEDBACK_SELECT} WHERE o.opportunity_id = ? ORDER BY f.submitted_at DESC", (opportunity_id,)
         )
         return [self._to_feedback(row) for row in rows]
 
     def feedback_summary(self, opportunity_id: int | None = None) -> FeedbackSummary:
+        """Number of ratings and their average, for one program or the whole organization."""
         sql = """
             SELECT COUNT(*) AS n, COALESCE(AVG(f.rating), 0) AS average
             FROM shift_feedback AS f
@@ -190,12 +206,14 @@ class EngagementRepository(Repository):
     # ---------------------------------------------------------------- waivers
 
     def add_signature(self, volunteer_id: int, signed_name: str, at: datetime, waiver_hash: str) -> None:
+        """Record that a volunteer signed the waiver; the hash ties the signature to the exact text they agreed to."""
         self._db.execute(
             "INSERT INTO waiver_signatures (volunteer_id, signed_name, signed_at, waiver_hash) VALUES (?, ?, ?, ?)",
             (volunteer_id, signed_name, datetime_to_db(at), waiver_hash),
         )
 
     def latest_signature(self, volunteer_id: int) -> WaiverSignature | None:
+        """The most recent waiver signature for a volunteer, if they have signed."""
         row = self._db.query_one(
             """
             SELECT volunteer_id, signed_name, signed_at, waiver_hash FROM waiver_signatures
@@ -215,12 +233,14 @@ class EngagementRepository(Repository):
     # ---------------------------------------------------------- confirmations
 
     def confirm(self, assignment_id: int, at: datetime) -> None:
+        """Record that a volunteer confirmed they'll come to a shift."""
         self._db.execute(
             "INSERT OR REPLACE INTO shift_confirmations (assignment_id, confirmed_at) VALUES (?, ?)",
             (assignment_id, datetime_to_db(at)),
         )
 
     def confirmed_ids(self, assignment_ids: list[int]) -> set[int]:
+        """Which of the given sign-ups have been confirmed, as a set for quick lookups."""
         if not assignment_ids:
             return set()
         marks = ", ".join("?" for _ in assignment_ids)
@@ -233,12 +253,14 @@ class EngagementRepository(Repository):
     # ------------------------------------------------------------ leaderboard
 
     def set_leaderboard(self, volunteer_id: int, show: bool) -> None:
+        """Opt a volunteer in or out of the public hours leaderboard (they are out unless they choose)."""
         if show:
             self._db.execute("INSERT OR IGNORE INTO leaderboard_optins (volunteer_id) VALUES (?)", (volunteer_id,))
         else:
             self._db.execute("DELETE FROM leaderboard_optins WHERE volunteer_id = ?", (volunteer_id,))
 
     def on_leaderboard(self, volunteer_id: int) -> bool:
+        """True if the volunteer chose to appear on the leaderboard."""
         return self._exists("leaderboard_optins", "volunteer_id", volunteer_id)
 
     def leaderboard(self, *, start: date, end: date, limit: int) -> list[LeaderboardEntry]:
@@ -278,6 +300,7 @@ class EngagementRepository(Repository):
     # ------------------------------------------------------------------ groups
 
     def add_group(self, group: GroupSignup) -> GroupSignup:
+        """Save a group's reservation of several spots on one shift."""
         self._require_new(group.group_id, "group sign-up")
         cursor = self._db.execute(
             """
@@ -301,12 +324,14 @@ class EngagementRepository(Repository):
         return self.get_group(int(cursor.lastrowid or 0))
 
     def get_group(self, group_id: int) -> GroupSignup:
+        """One group sign-up by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one("SELECT * FROM group_signups WHERE group_id = ?", (group_id,))
         if row is None:
             raise RecordNotFoundError(mark("Group sign-up"), group_id)
         return self._to_group(row)
 
     def groups_for_shift(self, shift_id: int) -> list[GroupSignup]:
+        """Every group reserving spots on a shift."""
         rows = self._db.query_all(
             "SELECT * FROM group_signups WHERE shift_id = ? ORDER BY status = 'CANCELLED', group_name COLLATE NOCASE",
             (shift_id,),
@@ -314,6 +339,7 @@ class EngagementRepository(Repository):
         return [self._to_group(row) for row in rows]
 
     def set_group_status(self, group_id: int, status: AssignmentStatus, hours_each: float | None) -> None:
+        """Record a group's attendance outcome and the hours each member served."""
         self._db.execute(
             "UPDATE group_signups SET status = ?, hours_each = ? WHERE group_id = ?",
             (status.value, hours_each, group_id),

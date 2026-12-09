@@ -39,7 +39,10 @@ _SELECT_OVERVIEW = """
 class ShiftRepository(Repository):
     # ----------------------------------------------------------------- writes
 
+    """Shifts (dated time blocks of a program) and the roles inside them."""
+
     def add(self, shift: Shift) -> Shift:
+        """Save a new shift; its program must exist."""
         self._require_new(shift.shift_id, _ENTITY)
         with self._db.transaction():
             if not self._exists("opportunities", "opportunity_id", shift.opportunity_id):
@@ -59,6 +62,7 @@ class ShiftRepository(Repository):
         return dataclasses.replace(shift, shift_id=shift_id)
 
     def update(self, shift: Shift) -> Shift:
+        """Save changes to a shift (time, place or capacity); its program must still exist."""
         shift_id = self._require_saved(shift.shift_id, _ENTITY)
         with self._db.transaction():
             if not self._exists("opportunities", "opportunity_id", shift.opportunity_id):
@@ -125,6 +129,7 @@ class ShiftRepository(Repository):
         self._db.execute("UPDATE shift_roles SET capacity = ? WHERE shift_id = ?", (capacity, shift_id))
 
     def set_impact(self, shift_id: int, amount: int) -> Shift:
+        """Record what a shift achieved, in the program's own unit (for example, families served)."""
         cursor = self._db.execute("UPDATE shifts SET impact_amount = ? WHERE shift_id = ?", (amount, shift_id))
         if cursor.rowcount == 0:
             raise RecordNotFoundError(_ENTITY, shift_id)
@@ -147,15 +152,18 @@ class ShiftRepository(Repository):
     # ------------------------------------------------------------------ reads
 
     def get(self, shift_id: int) -> Shift:
+        """One shift by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one(f"{_SELECT_SHIFT} WHERE shift_id = ?", (shift_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, shift_id)
         return self._to_shift(row)
 
     def exists(self, shift_id: int) -> bool:
+        """True if a shift with this ID is on file."""
         return self._exists("shifts", "shift_id", shift_id)
 
     def for_opportunity(self, opportunity_id: int) -> list[Shift]:
+        """A program's shifts in start-time order."""
         rows = self._db.query_all(f"{_SELECT_SHIFT} WHERE opportunity_id = ? ORDER BY starts_at", (opportunity_id,))
         return [self._to_shift(row) for row in rows]
 
@@ -167,6 +175,7 @@ class ShiftRepository(Repository):
         return [self._to_role(row) for row in rows]
 
     def get_role(self, role_id: int) -> RoleOverview:
+        """One role with how many of its spots are filled."""
         row = self._db.query_one(f"{_SELECT_ROLES} WHERE r.role_id = ? GROUP BY r.role_id", (role_id,))
         if row is None:
             raise RecordNotFoundError(tr("Role"), role_id)
@@ -177,6 +186,7 @@ class ShiftRepository(Repository):
         return int(self._db.query_value("SELECT filled FROM shift_fill WHERE shift_id = ?", (shift_id,), default=0))
 
     def get_overview(self, shift_id: int) -> ShiftOverview:
+        """A shift joined with its program and fill count, as screens need it."""
         row = self._db.query_one(f"{_SELECT_OVERVIEW} WHERE s.shift_id = ?", (shift_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, shift_id)

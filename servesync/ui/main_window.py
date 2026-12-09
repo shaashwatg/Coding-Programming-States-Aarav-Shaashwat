@@ -89,6 +89,8 @@ ORG_NAME_MAX_SCALE = 1.5
 
 
 class MainWindow(QMainWindow):
+    """The main window: sidebar, header with Ask and the call to action, menus, shortcuts and the pages."""
+
     signed_out = Signal()
 
     def __init__(self, ctx: AppContext, *, offer_tour: bool = False) -> None:
@@ -311,7 +313,7 @@ class MainWindow(QMainWindow):
         menu = QMenu(self.account)
         menu.addAction(tr("Signed in as {label}", label=self.ctx.session.role.label)).setEnabled(False)
         menu.addSeparator()
-        menu.addAction(tr("Change password..."), self._change_password)
+        menu.addAction(tr("Change password…"), self._change_password)
         menu.addAction(tr("Help"), self.show_help)
         menu.addAction(tr("Take the tour"), self.start_tour)
         menu.addSeparator()
@@ -413,6 +415,7 @@ class MainWindow(QMainWindow):
     # -------------------------------------------------------------- behavior
 
     def navigate(self, key: str, **options: Any) -> None:
+        """Show a page by its key, mark it in the sidebar, and pass it any options (such as a filter)."""
         page = self.pages.get(key)
         if page is None:
             return
@@ -456,9 +459,11 @@ class MainWindow(QMainWindow):
             self.announcer.announce(tr("This page has no search box."))
 
     def show_help(self, tab: int = 0) -> None:
+        """Open the help window at a tab."""
         HelpDialog(self.ctx.session.role, self, start_tab=tab).exec()
 
     def show_page_help(self) -> None:
+        """Open the ? help for the page on screen."""
         page = self.stack.currentWidget()
         key = page.key if isinstance(page, Page) else ""
         PageHelpDialog(key, self.ctx.session.role, self).exec()
@@ -495,9 +500,11 @@ class MainWindow(QMainWindow):
             logger.exception("Could not save that the tour was seen")
 
     def show_recent_messages(self) -> None:
+        """Show the last messages, for anyone who missed one."""
         RecentMessagesDialog(list(self.announcer.history), self).exec()
 
     def show_assistant(self) -> AssistantDialog:
+        """Open Ask ServeSync."""
         dialog = AssistantDialog(self.ctx, self.commands(), self)
         dialog.open()
         return dialog
@@ -549,6 +556,7 @@ class MainWindow(QMainWindow):
 
     @guarded
     def toggle_high_contrast(self) -> None:
+        """Turn high contrast on or off (Ctrl+Shift+H) and save the choice."""
         on = current_appearance().theme is not Theme.HIGH_CONTRAST
         self.ctx.services.settings.set_appearance(self.ctx.session, theme=Theme.HIGH_CONTRAST if on else Theme.SYSTEM)
         self.ctx.events.appearance_changed.emit()
@@ -560,10 +568,12 @@ class MainWindow(QMainWindow):
             self._confirm(tr("Password changed."))
 
     def sign_out(self) -> None:
+        """Close the window and return to the sign-in screen."""
         self._signing_out = True
         self.close()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt API
+        """Tell the app whether to show sign-in again or quit."""
         super().closeEvent(event)
         if self._signing_out:
             self.signed_out.emit()
@@ -571,6 +581,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ responsive
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt API
+        """Switch to the compact sidebar on narrow windows."""
         super().resizeEvent(event)
         self._fit_navigation()
         self._move_indicator(animated=False)

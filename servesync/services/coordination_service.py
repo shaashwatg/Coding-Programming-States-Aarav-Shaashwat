@@ -54,6 +54,8 @@ class ReminderRow:
 class CoordinationService(Service):
     # ----------------------------------------------------------- announcements
 
+    """Coordination: announcements, tomorrow's reminders, calendar files and paper sign-in sheets."""
+
     def post_announcement(
         self, session: Session, text: object, *, opportunity_id: int | None = None, shift_id: int | None = None
     ) -> Announcement:
@@ -84,6 +86,7 @@ class CoordinationService(Service):
         )
 
     def delete_announcement(self, session: Session, announcement_id: int) -> None:
+        """Delete an announcement (leaders only); it disappears from everyone's Home page."""
         session.require(Permission.MANAGE_SCHEDULE)
         self._store.announcements.delete(announcement_id)
 
@@ -240,6 +243,7 @@ def shift_ics(overview: ShiftOverview, *, description: str, coordinator: str, or
 
 
 def ics_filename(overview: ShiftOverview) -> str:
+    """A safe file name for a shift's calendar file, such as "food-pantry-2026-11-07.ics"."""
     slug = re.sub(r"[^a-z0-9]+", "-", overview.opportunity_title.casefold()).strip("-") or "shift"
     return f"{slug}-{overview.shift.starts_at:%Y-%m-%d}.ics"
 

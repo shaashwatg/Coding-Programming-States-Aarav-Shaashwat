@@ -56,6 +56,8 @@ def _outlook_color(forecast: ShiftForecast) -> str:
 
 
 class StaffingPage(Page):
+    """Staffing Studio: Autopilot's draft schedule, the attendance forecast, and people worth a personal invitation."""
+
     key = "staffing"
     title = mark("Staffing Studio")
     icon_name = "target"
@@ -86,14 +88,14 @@ class StaffingPage(Page):
             make_label(
                 tr(
                     "A draft schedule for every open spot. The hardest shifts choose first and work is shared "
-                    "fairly. Nobody is signed up until you approve, so untick anyone you'd rather not ask."
+                    "fairly. Nobody is signed up until you approve, so uncheck anyone you'd rather not ask."
                 ),
                 "muted",
                 wrap=True,
             )
         )
         self.plan_list = QListWidget()
-        self.plan_list.setAccessibleName(tr("Drafted sign-ups. Press Space to tick or untick one."))
+        self.plan_list.setAccessibleName(tr("Drafted sign-ups. Press Space to check or uncheck one."))
         self.plan_list.setMinimumHeight(PLAN_LIST_HEIGHT)
         self.plan_list.itemChanged.connect(lambda _item: self._update_approve_button())
         panel.body.addWidget(self.plan_list)
@@ -225,6 +227,7 @@ class StaffingPage(Page):
     # ------------------------------------------------------------------ data
 
     def refresh(self) -> None:
+        """Redraft the plan and forecast from the latest records."""
         services, session = self.ctx.services, self.ctx.session
         self._plan = services.staffing.draft_plan(session)
         forecasts = services.staffing.forecast(session)
@@ -281,6 +284,7 @@ class StaffingPage(Page):
         self._update_approve_button()
 
     def selected_proposals(self) -> list[PlanProposal]:
+        """The proposals still ticked, which Sign up selected will save."""
         items = (self.plan_list.item(row) for row in range(self.plan_list.count()))
         return [
             item.data(PROPOSAL_ROLE)

@@ -75,6 +75,7 @@ class BrandPanel(QFrame):
         column.addWidget(make_label(tr("Volunteer management for nonprofits"), "sidebar-muted", wrap=True))
 
     def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt API
+        """Paint the brand panel's background artwork behind the logo and mission."""
         super().paintEvent(event)  # type: ignore[arg-type]
         palette = current_palette()
         painter = QPainter(self)
@@ -356,6 +357,8 @@ class FirstRunDialog(QDialog):
 
 
 class ChangePasswordDialog(FormDialog):
+    """Change your own password: the current one, then a new one twice."""
+
     def __init__(self, services: Services, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(
             tr("Change password"),
@@ -374,6 +377,7 @@ class ChangePasswordDialog(FormDialog):
         self.resize(520, 420)
 
     def submit(self) -> bool:
+        """Change the password; the service checks the current one and the new one's strength."""
         with BusyCursor():
             self._services.auth.change_password(
                 self._session, self.current.text(), self.new.text(), self.confirm.text()

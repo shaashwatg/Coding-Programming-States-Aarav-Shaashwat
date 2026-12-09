@@ -103,14 +103,17 @@ class Database:
 
     @property
     def path(self) -> str:
+        """The database file's path, or ":memory:" for the in-memory databases tests use."""
         return self._path
 
     @property
     def is_in_memory(self) -> bool:
+        """True for a temporary in-memory database (tests), which is never written to disk."""
         return self._path == IN_MEMORY
 
     @property
     def in_transaction(self) -> bool:
+        """True while inside transaction(), so nested calls join the outer transaction instead of committing early."""
         return self._transaction_depth > 0
 
     def connect(self) -> sqlite3.Connection:
@@ -158,6 +161,7 @@ class Database:
         self.connect().execute("PRAGMA foreign_keys = ON")
 
     def close(self) -> None:
+        """Close the connection; the next query reopens it."""
         if self._connection is not None:
             self._connection.close()
             self._connection = None
@@ -228,19 +232,23 @@ class Database:
     # into SQL strings, which makes SQL injection impossible.
 
     def execute(self, sql: str, params: Params = ()) -> sqlite3.Cursor:
+        """Run one SQL statement, turning SQLite errors into ServeSync's plain-language errors."""
         with translate_sqlite_errors():
             return self.connect().execute(sql, params)
 
     def execute_many(self, sql: str, rows: Iterable[Params]) -> sqlite3.Cursor:
+        """Run one SQL statement for each row of parameters (a bulk insert or update)."""
         with translate_sqlite_errors():
             return self.connect().executemany(sql, rows)
 
     def query_one(self, sql: str, params: Params = ()) -> sqlite3.Row | None:
+        """Run a query and return its first row, or None when nothing matches."""
         with translate_sqlite_errors():
             row: sqlite3.Row | None = self.connect().execute(sql, params).fetchone()
             return row
 
     def query_all(self, sql: str, params: Params = ()) -> list[sqlite3.Row]:
+        """Run a query and return every matching row as a list."""
         with translate_sqlite_errors():
             return list(self.connect().execute(sql, params).fetchall())
 

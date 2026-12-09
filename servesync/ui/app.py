@@ -199,6 +199,10 @@ def self_check(data_dir: Path | None = None) -> int:
 
 
 def run(argv: list[str] | None = None, *, data_dir: Path | None = None) -> int:
+    """
+    Start the app: run the --check self-test if asked, otherwise open the data file and loop between sign-in and
+    the main window until the person quits.
+    """
     arguments = argv if argv is not None else sys.argv
     if "--check" in arguments:
         QApplication.instance() or QApplication([arguments[0] if arguments else __app_name__, "-platform", "offscreen"])

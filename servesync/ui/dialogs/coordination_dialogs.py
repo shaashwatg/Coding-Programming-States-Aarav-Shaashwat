@@ -229,6 +229,7 @@ class RemindersDialog(QDialog):
 
     @guarded
     def reload(self) -> None:
+        """Show the reminder call list for the chosen day."""
         day = from_qdate(self.day.date())
         self._rows = self._ctx.services.coordination.reminders(self._ctx.session, day)
         self.table.set_records(self._rows)

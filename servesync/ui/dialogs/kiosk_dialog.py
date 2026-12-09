@@ -40,6 +40,11 @@ LOGO_SIZE = 72
 
 
 class KioskDialog(QDialog):
+    """
+    Full-screen check-in desk: volunteers find their name and tap to check in or out. Only a leader's password
+    closes it.
+    """
+
     def __init__(self, ctx: AppContext, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._ctx = ctx
@@ -165,6 +170,7 @@ class KioskDialog(QDialog):
             self.names.addWidget(button, index // 2, index % 2)
 
     def tap(self, person: KioskPerson, _checked: bool = False) -> None:
+        """Check a person in or out and greet them by first name."""
         try:
             result = self._ctx.services.attendance.kiosk_tap(self._ctx.session, person.assignment_id)
         except ServeSyncError as error:
@@ -195,10 +201,12 @@ class KioskDialog(QDialog):
         self.accept()
 
     def reject(self) -> None:  # Esc
+        """Esc only closes the kiosk after a leader has unlocked it."""
         if self._unlocked:
             super().reject()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt API
+        """Refuse to close until a leader has unlocked the kiosk."""
         if self._unlocked:
             super().closeEvent(event)
         else:

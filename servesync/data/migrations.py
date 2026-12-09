@@ -30,6 +30,8 @@ _NOW = "(strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))"
 
 @dataclass(frozen=True, slots=True)
 class Migration:
+    """One step of the schema's history: a version number, what it changes, and the SQL that does it."""
+
     version: int
     description: str
     sql: str
@@ -518,6 +520,7 @@ LATEST_VERSION: int = MIGRATIONS[-1].version
 
 
 def current_version(db: Database) -> int:
+    """The schema version this file is at (SQLite's user_version; 0 for a brand-new file)."""
     return int(db.query_value("PRAGMA user_version", default=0))
 
 

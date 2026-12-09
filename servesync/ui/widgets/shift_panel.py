@@ -26,6 +26,8 @@ from servesync.ui.widgets.visuals import ProgramArt
 
 
 class ShiftInfoPanel(Panel):
+    """Details of the selected shift beside a list: time, place, spots, roles and what you can do."""
+
     changed = Signal()
 
     def __init__(self, ctx: AppContext) -> None:
@@ -84,6 +86,7 @@ class ShiftInfoPanel(Panel):
         self.show_shift(None)
 
     def show_shift(self, overview: ShiftOverview | None) -> None:
+        """Show a shift's details, or an empty state when none is selected."""
         self._overview = overview
         has = overview is not None
         for widget in (
@@ -284,6 +287,7 @@ def _access_text(features: frozenset[AccessNeed]) -> str:
 
 
 def stacked(*widgets: QWidget) -> QWidget:
+    """Stack widgets vertically with no margins."""
     holder = QWidget()
     column = QVBoxLayout(holder)
     column.setContentsMargins(0, 0, 0, 0)

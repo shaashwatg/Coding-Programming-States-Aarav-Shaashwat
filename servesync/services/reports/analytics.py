@@ -248,6 +248,10 @@ class _VolunteerRow:  # field names match VOLUNTEER_COLUMNS keys
 
 
 def volunteer_hours(inputs: ReportInputs, filters: ReportFilters) -> Report:
+    """
+    Volunteer hours report: hours, shifts and reliability per volunteer, with insights such as who gave the most
+    and who may need a check-in.
+    """
     facts, _shifts = apply_scope(inputs, filters)
     tallies = tally_by(facts, lambda f: f.volunteer_id, inputs.now)
     scoped = filters.opportunity_id is not None or filters.category is not None
@@ -400,6 +404,7 @@ class _ProgramRow:
 
 
 def program_impact(inputs: ReportInputs, filters: ReportFilters) -> Report:
+    """Program impact report: hours, volunteers, results and community value per program."""
     facts, shifts = apply_scope(inputs, filters)
     tallies = tally_by(facts, lambda f: f.opportunity_id, inputs.now)
     shift_count: defaultdict[int, int] = defaultdict(int)
@@ -528,6 +533,7 @@ def _clock(moment: datetime) -> str:
 
 
 def shift_attendance(inputs: ReportInputs, filters: ReportFilters) -> Report:
+    """Shift attendance report: fill rate, turnout and no-shows per shift, with the best and worst weekdays."""
     facts, shifts = apply_scope(inputs, filters)
     tallies = tally_by(facts, lambda f: f.shift_id, inputs.now)
 
@@ -676,6 +682,10 @@ class _SourceRow:
 
 
 def recruitment(inputs: ReportInputs, filters: ReportFilters) -> Report:
+    """
+    Recruitment report: how many volunteers each channel brought in, how many stayed active, their hours, and
+    referrals.
+    """
     facts, _shifts = apply_scope(inputs, filters)
     hours_by_source: defaultdict[RecruitmentSource, float] = defaultdict(float)
     for fact in facts:
@@ -1035,6 +1045,7 @@ class _ServiceRow:
 
 
 def service_record(inputs: ReportInputs, filters: ReportFilters, volunteer: Volunteer) -> Report:
+    """One volunteer's service-hours record for a period, the document students give to schools and employers."""
     facts, _shifts = apply_scope(inputs, filters)
     served = [f for f in facts if f.volunteer_id == volunteer.volunteer_id and f.status is AssignmentStatus.ATTENDED]
     rows = [

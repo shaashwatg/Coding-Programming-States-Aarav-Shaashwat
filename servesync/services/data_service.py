@@ -120,11 +120,14 @@ class ImportRow:
 
     @property
     def ready(self) -> bool:
+        """True when this row has no problems and can be imported."""
         return not self.problems
 
 
 @dataclass(frozen=True, slots=True)
 class ImportPreview:
+    """The checked result of reading an import file: every row with its problems, and problems with the file itself."""
+
     rows: tuple[ImportRow, ...]
     file_problems: tuple[str, ...] = ()  # problems with the file as a whole (missing columns, ...)
     notes: tuple[str, ...] = ()  # things worth knowing that don't block the import
@@ -132,10 +135,12 @@ class ImportPreview:
 
     @property
     def ready(self) -> bool:
+        """True only when every row is ready; nothing is imported until then."""
         return bool(self.rows) and not self.file_problems and all(row.ready for row in self.rows)
 
     @property
     def problem_count(self) -> int:
+        """Total number of problems to fix, across the file and every row."""
         return len(self.file_problems) + sum(len(row.problems) for row in self.rows)
 
 
@@ -191,6 +196,8 @@ REMOVED_CONTACT = "Removed on request"
 
 class DataService(Service):
     # ------------------------------------------------------------- import
+
+    """Data and trust: CSV import, backup and restore, change history, and privacy requests."""
 
     def preview_import(self, session: Session, data: bytes, *, status: VolunteerStatus) -> ImportPreview:
         """
@@ -477,10 +484,12 @@ class DataService(Service):
         return request
 
     def my_deletion_request(self, session: Session, volunteer_id: int) -> DeletionRequest | None:
+        """A volunteer's latest deletion request, if any, so their profile can show its status."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         return self._store.deletion_requests.latest_for(volunteer_id)
 
     def deletion_requests(self, session: Session) -> list[DeletionRequest]:
+        """Deletion requests waiting for an administrator."""
         session.require(Permission.DELETE_RECORDS)
         return self._store.deletion_requests.pending()
 

@@ -81,6 +81,10 @@ class Services:
         clock: Clock | None = None,
         password_iterations: int = DEFAULT_ITERATIONS,
     ) -> Services:
+        """
+        Build every service and wire them together (the composition root); tests pass a FixedClock and fast
+        password hashing.
+        """
         clock = clock or SystemClock()
         matching = MatchingService(store, clock)
         reports = ReportService(store, clock)

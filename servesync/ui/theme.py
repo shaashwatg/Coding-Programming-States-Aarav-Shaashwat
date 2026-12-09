@@ -109,6 +109,8 @@ Tone = tuple[str, str]
 
 @dataclass(frozen=True, slots=True)
 class Palette:
+    """Every color a screen may use, by meaning; one Palette per theme, with contrast checked by tests."""
+
     name: str
     window: str  # page background ("canvas")
     surface: str  # cards, tables, inputs, dialogs
@@ -371,20 +373,35 @@ HIGH_CONTRAST = Palette(
 
 PALETTES: dict[Theme, Palette] = {Theme.LIGHT: LIGHT, Theme.DARK: DARK, Theme.HIGH_CONTRAST: HIGH_CONTRAST}
 
-_state: dict[str, object] = {"palette": LIGHT, "scale": 1.0, "appearance": Appearance(theme=Theme.LIGHT)}
+
+@dataclass(slots=True)
+class _CurrentLook:
+    """
+    What apply_appearance() last applied to the whole app.
+
+    Custom-painted widgets need the current colors and text size while they
+    draw, long after the stylesheet was built, so this is the one piece of
+    app-wide state in the interface. It lives in a single private instance:
+    read only through current_palette(), current_scale() and
+    current_appearance(), and changed only by apply_appearance().
+    """
+
+    palette: Palette = LIGHT
+    scale: float = 1.0
+    appearance: Appearance = dataclasses.field(default_factory=lambda: Appearance(theme=Theme.LIGHT))
+
+
+_current = _CurrentLook()
 
 
 def current_palette() -> Palette:
     """The palette in use (custom-painted widgets read their colors from here)."""
-    palette = _state["palette"]
-    assert isinstance(palette, Palette)
-    return palette
+    return _current.palette
 
 
 def current_scale() -> float:
-    scale = _state["scale"]
-    assert isinstance(scale, float)
-    return scale
+    """The current text size (1.0 = 100%)."""
+    return _current.scale
 
 
 def px(value: float) -> int:
@@ -394,9 +411,7 @@ def px(value: float) -> int:
 
 def current_appearance() -> Appearance:
     """The comfort settings in effect (motion, spacing, simplified layout, message timing)."""
-    appearance = _state["appearance"]
-    assert isinstance(appearance, Appearance)
-    return appearance
+    return _current.appearance
 
 
 def motion_allowed() -> bool:
@@ -425,9 +440,9 @@ def apply_appearance(app: QApplication, appearance: Appearance) -> Palette:
     set_language(appearance.language)
     _install_qt_translations(app, appearance.language)
     palette = PALETTES[resolve_theme(appearance.theme, app)]
-    _state["palette"] = palette
-    _state["scale"] = float(appearance.font_scale)
-    _state["appearance"] = appearance
+    _current.palette = palette
+    _current.scale = float(appearance.font_scale)
+    _current.appearance = appearance
 
     app.setStyle("Fusion")  # identical look on macOS and Windows, fully themeable
 

@@ -69,6 +69,8 @@ class Command:
 
 
 class AssistantDialog(QDialog):
+    """Ask ServeSync (Ctrl+K): type a question or a page name; answers and page jumps appear as you type."""
+
     def __init__(self, ctx: AppContext, commands: list[Command], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.ctx = ctx
@@ -153,6 +155,7 @@ class AssistantDialog(QDialog):
         self.matches.setVisible(self.matches.count() > 1)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        """Let the arrow keys move through results while typing in the question box."""
         if watched is self.input and event.type() == QEvent.Type.KeyPress and not self.matches.isHidden():
             assert isinstance(event, QKeyEvent)
             step = {Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1}.get(Qt.Key(event.key()))
@@ -186,6 +189,7 @@ class AssistantDialog(QDialog):
 
     @guarded
     def ask(self, question: str) -> Answer | None:
+        """Ask one question and show the answer; empty questions are ignored."""
         text = question.strip()
         if not text:
             return None

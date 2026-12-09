@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
 from datetime import date, datetime, time
 from enum import Enum
 from functools import cache
@@ -46,21 +47,38 @@ class Language(str, Enum):
 
     @property
     def label(self) -> str:
+        """The language's own name ("Español", not "Spanish"), so anyone can find theirs in a menu."""
         return {"en": "English", "es": "Español"}[self.value]
 
 
-_state: dict[str, Language] = {"language": Language.ENGLISH}
+@dataclass(slots=True)
+class _CurrentLanguage:
+    """
+    The interface language: the one piece of app-wide state in this module.
+
+    Every tr() call needs it, from any layer, so passing it through every
+    function would clutter them all. It lives in a single private instance,
+    changed only by set_language() and read only by current_language().
+    """
+
+    language: Language = Language.ENGLISH
+
+
+_current = _CurrentLanguage()
 
 
 def set_language(language: Language) -> None:
-    _state["language"] = Language(language)
+    """Switch the interface language; every later tr() call answers in this language."""
+    _current.language = Language(language)
 
 
 def current_language() -> Language:
-    return _state["language"]
+    """The language the interface is in right now."""
+    return _current.language
 
 
 def locale_dir() -> Path:
+    """Folder holding the translation catalogs, whether running from source or from the standalone app."""
     from servesync.config import is_frozen, resource_root  # local: config imports nothing from here
 
     root = resource_root()
@@ -157,11 +175,13 @@ _WEEKDAYS = {
 
 
 def month_name(month: int, *, short: bool = False) -> str:
+    """A month's name in the current language (1 = January); ``short`` gives the first three letters."""
     name = _MONTHS[current_language()][month - 1]
     return name[:3] if short else name
 
 
 def weekday_name(weekday: int, *, short: bool = False) -> str:
+    """A weekday's name in the current language (0 = Monday); ``short`` gives the first three letters."""
     name = _WEEKDAYS[current_language()][weekday]
     return name[:3] if short else name
 

@@ -36,6 +36,10 @@ class PhotoStore:
         return self._folder / f"program-{int(opportunity_id)}.jpg"
 
     def save(self, opportunity_id: int, data: bytes) -> None:
+        """
+        Save a program's photo; only JPEG data is accepted, and the file is written atomically so a crash
+        can't leave half a photo.
+        """
         # Syntactic: really a JPEG. Semantic: small enough to load quickly.
         if not data.startswith(_JPEG_SIGNATURE):
             raise ValidationError.single("photo", tr("Photos must be saved as JPEG images."))
@@ -63,6 +67,7 @@ class PhotoStore:
             raise DataStoreError(tr("The photo could not be saved. Check that the disk has free space.")) from exc
 
     def load(self, opportunity_id: int) -> bytes | None:
+        """A program's photo as JPEG bytes, or None if it has none."""
         if self._folder is None:
             return self._memory.get(opportunity_id)
         path = self._path(opportunity_id)
@@ -93,6 +98,7 @@ class PhotoStore:
             self.save(opportunity_id, data)
 
     def delete(self, opportunity_id: int) -> None:
+        """Remove a program's photo, if it has one."""
         if self._folder is None:
             self._memory.pop(opportunity_id, None)
             return

@@ -300,6 +300,8 @@ def _fair_share_factor(recent_hours: float) -> ScoreFactor:
 
 
 class MatchingService(Service):
+    """Smart Match: ranks eligible volunteers for a shift, or shifts for a volunteer, from 0 to 100 with reasons."""
+
     def recommend_volunteers(self, session: Session, shift_id: int, *, limit: int = 10) -> list[VolunteerMatch]:
         """Best eligible volunteers for an upcoming shift, highest score first."""
         session.require(Permission.MANAGE_SCHEDULE)

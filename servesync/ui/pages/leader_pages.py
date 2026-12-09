@@ -44,6 +44,8 @@ from servesync.ui.widgets.visuals import ActivityFeed, Callout, FeaturedBanner
 
 
 class DashboardPage(Page):
+    """Leader dashboard: key figures, the next event, shifts that need people, applicants and recent activity."""
+
     key = "dashboard"
     title = mark("Dashboard")
     icon_name = "layout-dashboard"
@@ -141,6 +143,7 @@ class DashboardPage(Page):
         self.layout_.addStretch(1)
 
     def refresh(self) -> None:
+        """Reload every panel from the services."""
         services, session = self.ctx.services, self.ctx.session
         simple = current_appearance().simplified
         self.activity_panel.setVisible(not simple)

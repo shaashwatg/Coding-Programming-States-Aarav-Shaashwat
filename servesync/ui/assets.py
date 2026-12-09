@@ -39,6 +39,7 @@ ICON_STROKE = "1.75"
 
 
 def assets_dir() -> Path:
+    """Folder of bundled fonts, icons and licenses, whether running from source or from the standalone app."""
     root = resource_root()
     return root / "servesync" / "ui" / "assets" if is_frozen() else root / "ui" / "assets"
 
@@ -130,6 +131,7 @@ def _render(name: str, color: str, size: int, ratio: float) -> QPixmap:
 
 
 def icon(name: str, color: str, size: int = 20) -> QIcon:
+    """A Lucide icon recolored for the current theme."""
     return QIcon(pixmap(name, color, size))
 
 

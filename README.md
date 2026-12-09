@@ -18,6 +18,26 @@ impact. Volunteers sign in to a self-service portal to find shifts, sign up, and
 
 ![ServeSync dashboard](docs/screenshots/dashboard.png)
 
+## How ServeSync addresses the topic
+
+The 2026–27 prompt asks for a program that helps nonprofits *recruit, organize, and manage volunteers
+and community service activities*, and that *coordinates volunteers, manages service opportunities,
+maintains records, and monitors participation while supporting the needs of both volunteers and
+organization leaders*. Each phrase maps to working screens (the same table is in the app under
+**Help → How ServeSync addresses the topic**):
+
+| Prompt phrase | Where in ServeSync | How |
+|---|---|---|
+| **Recruit** volunteers | Sign-in screen (*Become a volunteer*), Dashboard, Volunteers, Reports → Recruitment channels | Anyone can apply and name who invited them; leaders approve applicants, import a spreadsheet, and see which channels and people bring in the most volunteers |
+| **Organize** volunteers and activities | Programs, Calendar, Edit roles | Programs hold shifts; a shift can be split into roles with their own sizes and skills; the calendar shows every shift by day |
+| **Manage** volunteers | Volunteers, Settings → Change history, Privacy requests | Profiles with skills, availability, access needs, certifications and waivers; approve and archive; see who changed what |
+| **Coordinate** volunteers | Smart Match, Staffing Studio, Announce, Tomorrow's reminders, waitlists | Ranks the best people for a shift, drafts two weeks of sign-ups, reaches everyone signed up, gives a call list, refills full shifts |
+| **Manage service opportunities** | Programs, shift workspace, Find a shift | Publish, close or reopen programs; one-time or weekly shifts; required certifications; volunteers find shifts that fit them |
+| **Maintain records** | Shift roster, check-in kiosk, sign-in sheet, My hours, Settings → Back up | Attendance and hours by roster or kiosk; service records and certificates with verification codes; backup and restore |
+| **Monitor participation** | Dashboard, Reports, Staffing Studio → Attendance forecast | Live figures, customizable reports with plain-language insights, and a forecast of shifts that may come up short |
+| Needs of **volunteers** | Home, Find a shift, My hours, My profile, Settings | Recommendations that fit their time, skills and access needs; hour goals; certificates; English and Spanish; comfort settings |
+| Needs of **leaders** | Dashboard, Ask ServeSync (Ctrl+K), Reports, Verify a record | What needs attention today, answers to plain questions, exports for funders, record verification, all offline |
+
 ---
 
 ## Quick start
@@ -44,7 +64,7 @@ pip install -r requirements-dev.txt
 python devtools.py reset --yes
 
 # 4. Verify everything
-python -m pytest          # 624 automated tests, including the interface
+python -m pytest          # 651 automated tests, including the interface
 python devtools.py summary
 
 # 5. Open the app
@@ -53,6 +73,21 @@ python main.py
 
 On first launch with an empty database, ServeSync asks whether to load the demo organization or
 create your own organization's first administrator account.
+
+### Standalone app (no Python, no internet)
+
+1. Keep the project folder somewhere iCloud doesn't sync, such as `~/Developer`. iCloud's
+   *Optimize Mac Storage* can move files online-only, and then the app can't start offline.
+2. Double-click `setup_mac.command` once (it needs internet once, to download the libraries).
+3. Double-click `build_mac.command`. It runs every test, then builds `dist/ServeSync.app`.
+4. Drag `ServeSync.app` into **Applications**. The first time, right-click it and choose **Open**
+   (the app isn't from the App Store, so macOS asks once).
+5. With Wi-Fi off, open it, or check it from Terminal:
+   `/Applications/ServeSync.app/Contents/MacOS/ServeSync --check`
+
+The app keeps its data in `~/Library/Application Support/ServeSync`, not inside the app, so
+rebuilding or replacing the app never touches the data. On Windows, build on a Windows PC with
+`pyinstaller servesync.spec`; the app is `dist\ServeSync\ServeSync.exe`.
 
 ### Demo sign-ins
 
@@ -150,6 +185,30 @@ would need a server and internet access, which conference Wi-Fi can't promise. P
 raw speed, which doesn't matter here: an organization's records are small, and the slow steps are
 database queries and password hashing, which run in compiled code.
 
+### How we chose (selection process)
+
+1. **Requirements first.** From the prompt and the competition rules we listed what the program
+   must do: run as a standalone desktop app with no internet, keep related records consistent,
+   work on both macOS and Windows judging laptops, offer an accessible interface, and have
+   business rules we could test automatically.
+2. **Shortlist.** Four stacks could build a desktop app: Python with Qt (PySide6), Java with
+   JavaFX, C# with WPF, and JavaScript with Electron.
+3. **Weighted scoring.** Each criterion got a weight (3 = must have, 1 = nice to have) and each
+   stack a score from 1 to 5:
+
+| Criterion (weight) | Python + Qt | Java + JavaFX | C# + WPF | Electron |
+|---|---|---|---|---|
+| Embedded offline database (3) | 5: `sqlite3` built in | 4: needs a JDBC driver | 4: needs a NuGet package | 2: native module to compile |
+| Same native GUI on macOS and Windows (3) | 5 | 4 | 2: Windows only | 4 |
+| Accessibility support for screen readers (2) | 5: Qt accessibility layer | 4 | 5 | 3 |
+| Our team's experience (2) | 5 | 3 | 2 | 3 |
+| Testing and static type checking (2) | 5: pytest, mypy | 4: JUnit | 4: xUnit | 4: Jest, TypeScript |
+| Standalone packaging (1) | 4: PyInstaller | 3: jpackage | 4 | 3: large bundle |
+| **Weighted total (out of 65)** | **64** | **49** | **44** | **41** |
+
+4. **Prototype.** Before committing, we built the sign-in screen and one sortable table in PySide6
+   to confirm the model/view tables, the stylesheet theming and SQLite worked together.
+
 ---
 
 ## Architecture
@@ -232,7 +291,7 @@ servesync/
     │                    shift workspace (roster + Smart Match), help, recent messages
     ├── widgets/         Tables, forms, keyboard-navigable charts, banner, calendar
     └── assets/          Fonts, Lucide icons, logo, license files
-tests/                   624 pytest tests (in-memory databases, fixed clock, offscreen UI)
+tests/                   651 pytest tests (in-memory databases, fixed clock, offscreen UI)
 tools/capture_screens.py Renders every screen to PNG (design review, slides; --language es)
 tools/messages.py        Lists every on-screen message and any still missing a Spanish translation
 tools/make_icon.py       Draws the app icon for the standalone build
@@ -328,7 +387,7 @@ the color claims are checked by `tests/test_theme.py`, which computes the contra
   **service-hours record** PDF for school, scholarships, and job applications.
 * **Shared computers.** Each person's settings load at sign-in, so a front-desk laptop works for
   everyone.
-* **English and Spanish.** About 42 million people in the U.S. speak Spanish at home, and many
+* **English and Spanish.** About 42 million people in the U.S. speak Spanish at home (41.8 million in 2019, U.S. Census Bureau), and many
   volunteers and families read it more comfortably. Every screen, message, report, PDF/CSV export,
   help page, date ("sáb 7 nov, 9:00 a. m.") and *Ask ServeSync* answer is available in Spanish.
   Choose **English | Español** on the sign-in screen or in *Settings*; the choice is saved per
@@ -403,6 +462,34 @@ volunteers ─┬─< volunteer_skills >── skills ──< opportunity_skills
 **Records are never silently lost.** Volunteers, shifts, and opportunities that have sign-up
 history cannot be deleted (`ON DELETE RESTRICT`); leaders archive them instead (Inactive / Closed),
 so hour totals and reports stay accurate.
+
+---
+
+## Data structures and variable scope
+
+Each kind of data uses the structure that fits how it's used:
+
+| Structure | Where | Why this one |
+|---|---|---|
+| `@dataclass(frozen=True, slots=True)` | `models/` (for example `Shift`, `ShiftOverview`, `Certification`) | A record can't be changed by accident after it passes validation; `slots` keeps each object small |
+| `@dataclass(slots=True)` with validation in `__post_init__` | `models/volunteer.py` `Volunteer` | An invalid volunteer can never exist in memory, because the checks run when the object is built |
+| `frozenset[str]` | `Volunteer.skills`, `Opportunity.required_skills`, `required_certifications` | No duplicates, can't change, and "does this person have the skill?" is a fast set lookup |
+| `frozenset[AvailabilitySlot]` | `Volunteer.availability` | A set of (weekday, time of day) pairs; "free Saturday morning?" is one membership test |
+| `list[...]` | Repository results such as `list[Shift]`, `list[RoleOverview]` | Ordered rows that screens sort, filter and page through |
+| `dict[str, str]` | `ValidationError.errors` | Field name → message, so a form shows every problem at once next to the right field |
+| `defaultdict` and `Counter` | `services/reports/analytics.py` | Totals per volunteer, week or channel without "is the key there yet?" checks |
+| `tuple[...]` | `Palette.chart`, `Palette.factors`, report rows | Fixed-length, read-only series that can't be changed by mistake |
+| `Enum` | `VolunteerStatus`, `UserRole`, `Theme`, `Permission` | A status can only be one of its legal values, never a misspelled string |
+| `date`, `datetime`, `float`, `int`, `bool` | Every model field | The right type for each value; dates are stored as ISO-8601 text so SQL sorts them correctly |
+
+**Variable scope.** Values live in the narrowest place that needs them: local variables for
+calculations inside a function, instance attributes for a service's dependencies or a screen's
+widgets, and `UPPER_CASE` constants at module level for fixed values (such as `MIN_TARGET` or
+`CODE_ALPHABET`). There are no `global` statements. The only app-wide state is the interface
+language (`core/i18n.py`) and the current look (`ui/theme.py`), because every screen needs them
+while it draws. Each is one private, typed instance (`_CurrentLanguage`, `_CurrentLook`), changed
+only through `set_language()` / `apply_appearance()` and read only through `current_language()`,
+`current_palette()` and friends.
 
 ---
 
@@ -540,14 +627,46 @@ thresholds are transparent rules of thumb based on past attendance, not a traine
 
 ---
 
+## How we built it
+
+* **Planning.** We broke the prompt into its phrases (see the table at the top), wrote the user
+  journeys for a coordinator and a volunteer, and listed the screens each one needs.
+* **Layers first.** The data model and validation came first, then the business rules as services
+  with tests, and the interface last, so every screen was built on rules that were already proven.
+* **Phases.** The work went in seven phases (visual design, recruit, organize and manage,
+  coordinate and monitor, volunteer and leader value, data and trust, instructions and polish).
+  Each phase ended with all tests passing, a commit, and screenshots reviewed on light, dark,
+  high-contrast and Spanish screens.
+* **Version control.** Git and GitHub, with a branch and pull request for each larger piece of
+  work, so both teammates could review changes before they reached `main`.
+* **Testing.** Every new rule got automated tests; the interface tests click and type into real
+  windows. `build_mac.command` refuses to build the app unless every test passes.
+
+### Code conventions
+
+* **Comments.** Every module, class and public function has a docstring that says what it is for
+  and, where it isn't obvious, *why* (the rule it enforces or the problem it avoids). Ruff's `D1`
+  rules fail the checks if one is missing. Inline comments explain decisions, not syntax.
+* **Naming.** PEP 8: `snake_case` functions and variables, `PascalCase` classes, `UPPER_CASE`
+  constants, and a leading `_` for anything private to its module or class. Names say what a value
+  means (`open_spots`, `hour_goal_due`), not its type.
+* **Formatting.** `ruff format` keeps every file in one consistent style; lines are at most 120
+  characters.
+* **Spelling.** `tests/test_spelling.py` checks every English message on screen against the
+  system dictionary, so a typo fails the build.
+
+---
+
 ## Quality checks
 
 | Check                    | Result                                     |
 |--------------------------|--------------------------------------------|
-| `python -m pytest`       | 624 tests pass (business logic in seconds; interface tests drive real windows) |
-| Test coverage            | 88% of the whole code base, interface included |
+| `python -m pytest`       | 651 tests pass (business logic in seconds; interface tests drive real windows) |
+| Test coverage            | 83% of the whole code base, interface included (`pytest --cov=servesync`) |
 | `ruff check .`           | No lint issues                             |
-| `mypy` (strict mode)     | No type errors in all 109 files, interface and tests included |
+| `mypy` (strict mode)     | No type errors in all 116 files, interface and tests included |
+| Docstrings               | Every public module, class and function documented (`ruff` rule `D1`) |
+| Spelling                 | Every English message checked against the system dictionary (`tests/test_spelling.py`) |
 | Contrast                 | Every text color ≥ 7:1, every boundary ≥ 3:1, in all themes (`tests/test_theme.py`) |
 | Standalone build         | `ServeSync --check` passes on the built app with no Python installed |
 
@@ -584,7 +703,7 @@ Override with the `SERVESYNC_DATA_DIR` environment variable or `--data-dir`. Log
 | PyInstaller               | Builds the standalone app (development only) | GPL v2 with bootloader exception — the built app may be distributed under any license |
 | pytest, ruff, mypy        | Testing and code quality (development only)  | MIT                       |
 
-No code was copied from other projects. The ServeSync logo and all category artwork are original.
+No templates, starter kits or sample projects were used, and no code was copied from other projects; every file was written for ServeSync. The ServeSync logo and all category artwork are original.
 No copyrighted images or trademarks are used; program photos are added by each organization.
 
 ## Sources
@@ -596,6 +715,9 @@ No copyrighted images or trademarks are used; program photos are added by each o
   https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - North American Numbering Plan Administrator — area code and N11 service code rules.
   https://www.nanpa.com/
+- U.S. Census Bureau, *Language Use in the United States: 2019* (American Community Survey Reports,
+  ACS-50, 2022): 41.8 million people age 5 and older spoke Spanish at home.
+  https://www.census.gov/content/dam/Census/library/publications/2022/acs/acs-50.pdf
 - W3C, *Web Content Accessibility Guidelines (WCAG) 2.2* and *WCAG2ICT* (applying WCAG to
   non-web software). https://www.w3.org/TR/WCAG22/ and https://www.w3.org/TR/wcag2ict-22/
 - OWASP, *CSV Injection* — why exported text cells starting with `=`, `+`, `-`, `@` are escaped.

@@ -75,6 +75,8 @@ STRIP_ICONS = ["clock", "calendar-check", "badge-check", "hand-heart"]
 
 
 class HomePage(Page):
+    """Volunteer Home: upcoming shifts, notices, recommendations, hour goal and announcements."""
+
     key = "home"
     title = mark("Home")
     icon_name = "house"
@@ -177,6 +179,7 @@ class HomePage(Page):
         self.layout_.addStretch(1)
 
     def refresh(self) -> None:
+        """Reload every panel for the signed-in volunteer."""
         services, session = self.ctx.services, self.ctx.session
         volunteer_id = session.volunteer_id or 0
         summary = services.dashboard.volunteer_summary(session, volunteer_id)
@@ -345,6 +348,8 @@ class HomePage(Page):
 
 
 class FindShiftsPage(Page):
+    """Find a shift: browse, filter and sign up for open shifts, with Smart Match fit scores."""
+
     key = "find"
     title = mark("Find a shift")
     icon_name = "search"
@@ -457,6 +462,7 @@ class FindShiftsPage(Page):
         self.layout_.addWidget(splitter, 1)
 
     def refresh(self) -> None:
+        """Reload the shifts that match the filters."""
         services, session = self.ctx.services, self.ctx.session
         volunteer_id = session.volunteer_id or 0
         self._all = services.opportunities.upcoming_schedule(session, days=60)
@@ -502,6 +508,8 @@ class FindShiftsPage(Page):
 
 
 class ProfilePage(Page):
+    """My profile: the volunteer's own details, privacy tools and sign-in settings."""
+
     key = "profile"
     title = mark("My profile")
     icon_name = "user-round"
@@ -568,7 +576,7 @@ class ProfilePage(Page):
             flush=True,
             subtitle=tr("Did an errand or worked from home? Log it, and a coordinator will review it."),
         )
-        self.log_button = make_button(tr("Log hours..."), kind="secondary", on_click=self._log_hours, icon="plus")
+        self.log_button = make_button(tr("Log hours…"), kind="secondary", on_click=self._log_hours, icon="plus")
         logged.add_action(self.log_button)
         self.logs = RowList(tr("Hours outside scheduled shifts"))
         logged.body.addWidget(self.logs)
@@ -596,6 +604,7 @@ class ProfilePage(Page):
         self.layout_.addStretch(1)
 
     def refresh(self) -> None:
+        """Reload the volunteer's details."""
         services, session = self.ctx.services, self.ctx.session
         volunteer_id = session.volunteer_id or 0
         self.privacy.refresh()

@@ -50,6 +50,7 @@ class RecruitmentInsight:
 
     @property
     def share(self) -> float:
+        """Share of new volunteers who came from the top channel, from 0 to 1."""
         return 0.0 if self.total == 0 else self.top_count / self.total
 
 
@@ -77,6 +78,8 @@ def expiring_soon(
 
 @dataclass(frozen=True, slots=True)
 class LeaderSummary:
+    """Everything the leader dashboard shows, gathered in one query pass."""
+
     organization_name: str
     active_volunteers: int
     applicants: tuple[Volunteer, ...]  # oldest application first
@@ -88,15 +91,19 @@ class LeaderSummary:
 
     @property
     def open_spots(self) -> int:
+        """Open spots across the understaffed shifts this week."""
         return sum(overview.open_spots for overview in self.understaffed)
 
     @property
     def value_this_month(self) -> float:
+        """This month's hours in dollars, at the organization's value of a volunteer hour."""
         return round(self.hours_this_month * self.hour_value, 2)
 
 
 @dataclass(frozen=True, slots=True)
 class VolunteerSummary:
+    """Everything a volunteer's Home page shows: their record, upcoming shifts, hours and recommendations."""
+
     volunteer: Volunteer
     participation: VolunteerParticipation
     upcoming: tuple[ServiceRecord, ...]  # soonest first
@@ -109,7 +116,13 @@ class VolunteerSummary:
 
 
 class DashboardService(Service):
+    """Gathers the figures for the leader dashboard and the volunteer Home page."""
+
     def leader_summary(self, session: Session) -> LeaderSummary:
+        """
+        The leader dashboard: key figures, applicants, understaffed shifts this week, activity and expiring
+        certifications.
+        """
         session.require(Permission.VIEW_REPORTS)
         now = self._clock.now()
         today = now.date()
@@ -162,6 +175,7 @@ class DashboardService(Service):
         return self._store.assignments.recent_activity(now=self._clock.now(), limit=limit)
 
     def recruitment_insight(self, session: Session) -> RecruitmentInsight | None:
+        """Which recruitment channel brought in the most volunteers, or None when there aren't enough to say."""
         session.require(Permission.VIEW_REPORTS)
         counts = self._store.volunteers.count_by_source()
         total = sum(counts.values())
@@ -171,6 +185,7 @@ class DashboardService(Service):
         return RecruitmentInsight(top_source, top_count, total)
 
     def volunteer_summary(self, session: Session, volunteer_id: int) -> VolunteerSummary:
+        """A volunteer's Home page; volunteers can only see their own."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         now = self._clock.now()
         upcoming = sorted(

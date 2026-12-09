@@ -38,6 +38,8 @@ from servesync.ui.widgets.visuals import ProgramArt
 
 
 class ProgramsPage(Page):
+    """Programs: list, publish, close and duplicate programs, and manage their shifts."""
+
     key = "programs"
     title = mark("Programs")
     icon_name = "clipboard-list"
@@ -147,7 +149,7 @@ class ProgramsPage(Page):
         self.close_button = make_button(tr("Close program"), on_click=self._close)
         self.duplicate_button = make_button(tr("Duplicate"), on_click=self._duplicate, icon="copy")
         self.duplicate_button.setToolTip(tr("Make a draft copy to set up a repeat event quickly"))
-        self.announce_button = make_button(tr("Announce..."), on_click=self._announce, icon="megaphone")
+        self.announce_button = make_button(tr("Announce…"), on_click=self._announce, icon="megaphone")
         self.announce_button.setToolTip(tr("Post a note for everyone signed up for this program"))
         for button in (
             self.edit_button,
@@ -226,6 +228,7 @@ class ProgramsPage(Page):
     # -------------------------------------------------------------- refresh
 
     def refresh(self) -> None:
+        """Reload the programs that match the filters."""
         programs = self.ctx.services.opportunities.find_all(
             self.ctx.session,
             status=self.status_filter.value(),

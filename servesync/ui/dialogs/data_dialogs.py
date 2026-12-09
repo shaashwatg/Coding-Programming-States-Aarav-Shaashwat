@@ -126,6 +126,7 @@ def describe_details(entry: ChangeEntry) -> str:
 
 
 def describe_who(code: str) -> str:
+    """Who made a change, in words: a username, "the application form" or "the waitlist"."""
     return {PUBLIC_FORM: tr("the application form"), WAITLIST: tr("the waitlist")}.get(code, code)
 
 
@@ -159,8 +160,8 @@ class ImportDialog(QDialog):
             )
         )
         row = QHBoxLayout()
-        row.addWidget(make_button(tr("Choose file..."), on_click=self._choose))
-        row.addWidget(make_button(tr("Save template..."), on_click=self._template))
+        row.addWidget(make_button(tr("Choose file…"), on_click=self._choose))
+        row.addWidget(make_button(tr("Save template…"), on_click=self._template))
         row.addSpacing(24)
         row.addWidget(make_label(tr("Add them as"), "hint"))
         self.status: EnumComboBox[VolunteerStatus] = EnumComboBox(VolunteerStatus)
@@ -214,6 +215,7 @@ class ImportDialog(QDialog):
             self.load(Path(chosen))
 
     def load(self, path: Path) -> None:
+        """Read a CSV file and preview every row with what to fix; unreadable files get a plain message."""
         try:
             self._data = path.read_bytes()
         except OSError:
@@ -351,6 +353,7 @@ class HistoryDialog(QDialog):
 
     @guarded
     def reload(self) -> None:
+        """Show the change history for the chosen kind of record and search text."""
         self.table.set_records(
             self._ctx.services.data.history(
                 self._ctx.session, entity=self.kind.currentData() or None, search=self.search.text()
@@ -383,6 +386,7 @@ class PrivacyRequestsPanel(Panel):
         self.body.addLayout(self._rows)
 
     def refresh(self) -> None:
+        """Show the deletion requests waiting for an administrator."""
         clear_layout(self._rows)
         requests = self._ctx.services.data.deletion_requests(self._ctx.session)
         if not requests:
@@ -398,7 +402,7 @@ class PrivacyRequestsPanel(Panel):
                 text += " " + tr("Reason: {reason}", reason=request.reason)
             row.addWidget(make_label(text, None, wrap=True), 1)
             row.addWidget(make_button(tr("Complete"), on_click=partial(self._complete, request)))
-            row.addWidget(make_button(tr("Decline..."), on_click=partial(self._decline, request)))
+            row.addWidget(make_button(tr("Decline…"), on_click=partial(self._decline, request)))
             self._rows.addLayout(row)
 
     @guarded
@@ -453,7 +457,7 @@ class MyPrivacyPanel(Panel):
         )
         row = QHBoxLayout()
         self.download_button = make_button(tr("Download my data"), on_click=self._download)
-        self.request_button = make_button(tr("Request deletion..."), kind="danger", on_click=self._request)
+        self.request_button = make_button(tr("Request deletion…"), kind="danger", on_click=self._request)
         row.addWidget(self.download_button)
         row.addWidget(self.request_button)
         row.addStretch(1)
@@ -462,6 +466,7 @@ class MyPrivacyPanel(Panel):
         self.body.addWidget(self.status)
 
     def refresh(self) -> None:
+        """Show the volunteer's own deletion request and its status, or the button to make one."""
         session = self._ctx.session
         latest = self._ctx.services.data.my_deletion_request(session, session.volunteer_id or 0)
         waiting = latest is not None and latest.status == "PENDING"

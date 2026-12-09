@@ -95,7 +95,7 @@ qualifies is signed up automatically and sees a note on their Home page. The ros
 </ul>
 <h3>Staffing Studio</h3>
 <ul>
-<li><b>Autopilot</b> drafts sign-ups for the next two weeks. Untick anyone you'd rather not ask, then choose
+<li><b>Autopilot</b> drafts sign-ups for the next two weeks. Uncheck anyone you'd rather not ask, then choose
 <b>Sign up selected</b>. Nothing changes until you approve, and <b>Undo last approval</b> reverses it.</li>
 <li>The <b>Attendance forecast</b> adds up each person's show-up rate, to show which shifts may come up short.</li>
 <li><b>Worth a personal invitation</b> lists regulars who have stopped coming, with a shift to invite them to.</li>
@@ -378,6 +378,8 @@ def _pages(role: UserRole) -> tuple[str, str, str]:
 
 
 class HelpDialog(QDialog):
+    """The help window: a guide for the person's role, keyboard shortcuts, the topic map, and About."""
+
     def __init__(self, role: UserRole, parent: QWidget | None = None, *, start_tab: int = 0) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("ServeSync help"))

@@ -45,6 +45,8 @@ _ASSIGNMENT_COLUMNS = (
 class AssignmentRepository(Repository):
     # ----------------------------------------------------------------- writes
 
+    """Sign-ups and their attendance: who is on which shift, in which role, and the hours they served."""
+
     def add(self, assignment: Assignment) -> Assignment:
         """Record a new sign-up. Fails if the shift or volunteer is missing or already paired."""
         self._require_new(assignment.assignment_id, _ENTITY)
@@ -91,6 +93,7 @@ class AssignmentRepository(Repository):
     # ------------------------------------------------------------------ reads
 
     def get(self, assignment_id: int) -> Assignment:
+        """One sign-up by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one(
             f"SELECT {_ASSIGNMENT_COLUMNS} FROM assignments AS a WHERE a.assignment_id = ?", (assignment_id,)
         )
@@ -99,6 +102,7 @@ class AssignmentRepository(Repository):
         return self._to_assignment(row)
 
     def find(self, shift_id: int, volunteer_id: int) -> Assignment | None:
+        """A volunteer's sign-up for a shift, if they have one (cancelled ones included)."""
         row = self._db.query_one(
             f"SELECT {_ASSIGNMENT_COLUMNS} FROM assignments AS a WHERE a.shift_id = ? AND a.volunteer_id = ?",
             (shift_id, volunteer_id),
@@ -228,6 +232,7 @@ class AssignmentRepository(Repository):
         return float(total)
 
     def count_by_status(self) -> dict[AssignmentStatus, int]:
+        """How many sign-ups are in each status, with zero for statuses that have none."""
         counts = dict.fromkeys(AssignmentStatus, 0)
         for row in self._db.query_all("SELECT status, COUNT(*) AS total FROM assignments GROUP BY status"):
             counts[AssignmentStatus(row["status"])] = row["total"]

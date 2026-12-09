@@ -50,6 +50,8 @@ logger = logging.getLogger(__name__)
 class EngagementService(Service):
     # -------------------------------------------------------------- logged hours
 
+    """Volunteer engagement: self-reported hours, shift feedback, waivers, confirmations and the opt-in leaderboard."""
+
     def log_hours(
         self,
         session: Session,
@@ -86,6 +88,7 @@ class EngagementService(Service):
         return saved
 
     def hour_logs(self, session: Session, volunteer_id: int) -> list[HourLog]:
+        """A volunteer's self-reported hours; volunteers see only their own."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         return self._store.engagement.logs_for(volunteer_id)
 
@@ -98,10 +101,15 @@ class EngagementService(Service):
         self._store.engagement.delete_log(log_id)
 
     def pending_logs(self, session: Session) -> list[HourLog]:
+        """Self-reported hours waiting for a leader's review."""
         session.require(Permission.RECORD_ATTENDANCE)
         return self._store.engagement.logs_with_status(HourLogStatus.PENDING)
 
     def pending_count(self, session: Session) -> int:
+        """
+        How many self-reported hours wait for review (zero for people who can't review them), for the
+        sidebar badge.
+        """
         return len(self.pending_logs(session)) if session.can(Permission.RECORD_ATTENDANCE) else 0
 
     def review_log(self, session: Session, log_id: int, *, approve: bool, reason: str = "") -> HourLog:
@@ -129,6 +137,7 @@ class EngagementService(Service):
         return self._store.engagement.get_log(log_id)
 
     def approved_hours(self, session: Session, volunteer_id: int, *, start: date | None = None) -> float:
+        """Approved self-reported hours for a volunteer, optionally since a date."""
         session.require_self_or(Permission.VIEW_REPORTS, volunteer_id)
         return self._store.engagement.approved_hours(volunteer_id, start=start)
 
@@ -142,6 +151,7 @@ class EngagementService(Service):
         return [r for r in self._store.assignments.history(volunteer_id) if r.assignment.assignment_id in waiting]
 
     def give_feedback(self, session: Session, assignment_id: int, *, rating: int, comment: str = "") -> None:
+        """Save a volunteer's 1–5 star rating and comment for a shift they attended."""
         signup = self._store.assignments.get(assignment_id)
         if not session.is_self(signup.volunteer_id):
             raise BusinessRuleError(tr("Only the volunteer who served a shift can rate it."))
@@ -153,19 +163,23 @@ class EngagementService(Service):
         self._store.engagement.save_feedback(assignment_id, rating, cleaned, self._clock.now())
 
     def program_feedback(self, session: Session, opportunity_id: int) -> list[ShiftFeedback]:
+        """All feedback for a program (leaders only)."""
         session.require(Permission.VIEW_REPORTS)
         return self._store.engagement.feedback_for_program(opportunity_id)
 
     def feedback_summary(self, session: Session, opportunity_id: int | None = None) -> FeedbackSummary:
+        """Number of ratings and their average, for one program or the whole organization (leaders only)."""
         session.require(Permission.VIEW_REPORTS)
         return self._store.engagement.feedback_summary(opportunity_id)
 
     # ------------------------------------------------------------------ waiver
 
     def waiver_text(self) -> str:
+        """The waiver volunteers sign."""
         return self._store.settings.waiver_text()
 
     def set_waiver_text(self, session: Session, text: str) -> str:
+        """Change the waiver text (administrators only); people sign the new text the next time it's required."""
         session.require(Permission.MANAGE_SETTINGS)
         with self._store.transaction():
             saved = self._store.settings.set_waiver_text(text)
@@ -236,10 +250,12 @@ class EngagementService(Service):
     # -------------------------------------------------------------- leaderboard
 
     def set_on_leaderboard(self, session: Session, volunteer_id: int, show: bool) -> None:
+        """Opt a volunteer in or out of the hours leaderboard; only they or a leader can change it."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         self._store.engagement.set_leaderboard(volunteer_id, show)
 
     def on_leaderboard(self, session: Session, volunteer_id: int) -> bool:
+        """True if the volunteer chose to appear on the leaderboard."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         return self._store.engagement.on_leaderboard(volunteer_id)
 

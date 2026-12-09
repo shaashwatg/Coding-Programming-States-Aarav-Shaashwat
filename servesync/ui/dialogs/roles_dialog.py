@@ -74,6 +74,8 @@ class _RoleRow:
 
 
 class RolesDialog(QDialog):
+    """Split a shift into roles (Registration x4, Water station x12...), each with a capacity and an optional skill."""
+
     def __init__(
         self, ctx: AppContext, shift_id: int, roles: list[RoleOverview], parent: QWidget | None = None
     ) -> None:

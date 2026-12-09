@@ -50,10 +50,12 @@ class AvailabilitySlot:
 
     @property
     def label(self) -> str:
+        """Short readable form such as "Sat Morning"."""
         return f"{self.weekday.short_label} {self.day_part.label}"
 
     @property
     def sort_key(self) -> tuple[int, int]:
+        """Sort by weekday, then time of day, so availability lists read in calendar order."""
         return (int(self.weekday), self.day_part.sort_order)
 
     @classmethod
@@ -124,10 +126,12 @@ class Certification:
             raise InvalidInputError(tr("The issue date must be on or before the expiry date."))
 
     def is_valid_on(self, day: date) -> bool:
+        """True if the certification hasn't expired by ``day`` (the day of the shift, not today)."""
         return self.expires_on >= day
 
 
 def clean_certification_name(value: object) -> str:
+    """Check one certification name (2 to 60 characters) and return it tidied."""
     text = clean_text(value, tr("Certification"), max_length=CERTIFICATION_NAME_MAX_LENGTH)
     if len(text) < CERTIFICATION_NAME_MIN_LENGTH:
         raise InvalidInputError(tr("Certification must be at least 2 characters."))
@@ -135,6 +139,7 @@ def clean_certification_name(value: object) -> str:
 
 
 def clean_certification_names(values: object) -> frozenset[str]:
+    """Check a collection of certification names; duplicates that differ only in case count once."""
     if values is None:
         return frozenset()
     if isinstance(values, str) or not isinstance(values, Iterable):
@@ -271,23 +276,29 @@ class Volunteer:
 
     @property
     def name_with_pronouns(self) -> str:
+        """Full name with pronouns in brackets, only when the person chose to share them."""
         return f"{self.full_name} ({self.pronouns})" if self.pronouns else self.full_name
 
     @property
     def display_phone(self) -> str:
+        """Phone number formatted for display; stored as digits only."""
         return format_phone(self.phone)
 
     @property
     def display_emergency_phone(self) -> str:
+        """Emergency contact's phone formatted for display."""
         return format_phone(self.emergency_contact_phone)
 
     def age(self, on: date | None = None) -> int:
+        """Age in whole years on a given day (today by default); age rules use the shift date."""
         return calculate_age(self.birth_date, on or date.today())
 
     def is_minor(self, on: date | None = None) -> bool:
+        """True if under 18 on that day, which requires a guardian contact and limits some programs."""
         return self.age(on) < ADULT_AGE
 
     def is_available_at(self, moment: datetime) -> bool:
+        """True if the volunteer listed the weekday and time of day that ``moment`` falls in."""
         return AvailabilitySlot.for_datetime(moment) in self.availability
 
     def certification(self, name: str) -> Certification | None:
@@ -296,7 +307,9 @@ class Volunteer:
         return next((c for c in self.certifications if c.name.casefold() == wanted), None)
 
     def sorted_skills(self) -> list[str]:
+        """Skills in alphabetical order, ignoring case, for consistent display."""
         return sorted(self.skills, key=str.casefold)
 
     def sorted_availability(self) -> list[AvailabilitySlot]:
+        """Availability in calendar order (Monday morning first)."""
         return sorted(self.availability, key=lambda slot: slot.sort_key)

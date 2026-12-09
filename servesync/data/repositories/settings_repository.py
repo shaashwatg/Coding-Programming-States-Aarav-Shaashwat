@@ -41,6 +41,8 @@ def _parse_hour_value(raw: object) -> float:
 
 
 class SettingKey(str, Enum):
+    """Keys of the organization-wide settings stored in app_settings."""
+
     ORGANIZATION_NAME = "organization_name"
     MISSION_STATEMENT = "mission_statement"
     WAIVER_TEXT = "waiver_text"
@@ -51,6 +53,11 @@ class SettingKey(str, Enum):
 
 class SettingsRepository(Repository):
     # ------------------------------------------------------------ primitives
+
+    """
+    Organization-wide settings: name, mission, waiver text, value of a volunteer hour, and this computer's last-
+    used appearance.
+    """
 
     def _get(self, key: SettingKey) -> str | None:
         value = self._db.query_value("SELECT value FROM app_settings WHERE key = ?", (key.value,))
@@ -79,17 +86,21 @@ class SettingsRepository(Repository):
     # --------------------------------------------------------- organization
 
     def organization_name(self) -> str:
+        """The organization's name, or a neutral placeholder before setup."""
         return self._get(SettingKey.ORGANIZATION_NAME) or tr("My Nonprofit")
 
     def set_organization_name(self, name: str) -> str:
+        """Check and save the organization's name; returns the tidied name."""
         cleaned = validate_field("organization_name", clean_text, name, tr("Organization name"), max_length=80)
         self._set(SettingKey.ORGANIZATION_NAME, cleaned)
         return cleaned
 
     def mission_statement(self) -> str:
+        """The mission statement shown on the dashboard and sign-in screen (empty if not set)."""
         return self._get(SettingKey.MISSION_STATEMENT) or ""
 
     def set_mission_statement(self, mission: str) -> str:
+        """Check and save the mission statement; returns the tidied text."""
         cleaned = validate_field(
             "mission_statement", clean_text, mission, tr("Mission statement"), max_length=300, required=False
         )
@@ -101,6 +112,7 @@ class SettingsRepository(Repository):
         return self._get(SettingKey.WAIVER_TEXT) or ""
 
     def set_waiver_text(self, text: str) -> str:
+        """Check and save the waiver text volunteers sign; returns the tidied text."""
         cleaned = validate_field(
             "waiver_text", clean_text, text, tr("Volunteer waiver"), max_length=3000, required=False, multiline=True
         )
@@ -112,6 +124,7 @@ class SettingsRepository(Repository):
         return self._get_float(SettingKey.VOLUNTEER_HOUR_VALUE, DEFAULT_VOLUNTEER_HOUR_VALUE, 0.01, MAX_HOUR_VALUE)
 
     def set_volunteer_hour_value(self, value: object) -> float:
+        """Check and save the dollar value of one volunteer hour used in impact figures."""
         amount = validate_field("volunteer_hour_value", _parse_hour_value, value)
         self._set(SettingKey.VOLUNTEER_HOUR_VALUE, f"{amount:.2f}")
         return amount
@@ -119,9 +132,11 @@ class SettingsRepository(Repository):
     # -------------------------------------------------------- accessibility
 
     def font_scale(self) -> float:
+        """Saved text size (1.0 = 100%), kept within the supported range even if the file was edited by hand."""
         return self._get_float(SettingKey.FONT_SCALE, 1.0, MIN_FONT_SCALE, MAX_FONT_SCALE)
 
     def set_font_scale(self, scale: object) -> float:
+        """Check and save the text size; returns the value saved."""
         value = validate_field("font_scale", parse_font_scale, scale)
         self._set(SettingKey.FONT_SCALE, f"{value:.2f}")
         return value
@@ -137,6 +152,7 @@ class SettingsRepository(Repository):
         return Appearance.from_settings(stored, Appearance(theme=Theme.LIGHT))
 
     def set_device_appearance(self, appearance: Appearance) -> None:
+        """Remember the appearance last used on this computer, so the sign-in screen opens in it."""
         with self._db.transaction():
             self._db.execute_many(
                 """
@@ -147,6 +163,7 @@ class SettingsRepository(Repository):
             )
 
     def theme(self) -> Theme:
+        """Saved color theme; an unknown stored value falls back to Light rather than failing."""
         raw = self._get(SettingKey.THEME)
         try:
             return Theme(raw)
@@ -155,6 +172,7 @@ class SettingsRepository(Repository):
             return Theme.LIGHT
 
     def set_theme(self, theme: Theme | str) -> Theme:
+        """Check and save the color theme; returns the theme saved."""
         parsed: Theme = validate_field("theme", parse_enum, theme, Theme, tr("Theme"))
         self._set(SettingKey.THEME, parsed.value)
         return parsed

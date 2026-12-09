@@ -64,6 +64,8 @@ Row = dict[str, object]
 
 
 class ReportsPage(Page):
+    """Reports: choose a report and period, filter it, pick columns, read the insights, and export CSV or PDF."""
+
     key = "reports"
     title = mark("Reports")
     icon_name = "chart-column"
@@ -104,7 +106,7 @@ class ReportsPage(Page):
             action.toggled.connect(lambda on, section=section: self._toggle_section(section, on))
         self.sections_button.setMenu(sections_menu)
         self.verify_button = make_button(
-            tr("Verify a record..."),
+            tr("Verify a record…"),
             tooltip=tr("Check the code printed on a service record or certificate"),
             on_click=self._verify,
         )
@@ -207,6 +209,7 @@ class ReportsPage(Page):
 
     @property
     def kind(self) -> ReportKind:
+        """The report chosen in the Report box."""
         return ReportKind(self.kind_box.currentData())
 
     def _resolve_dates(self) -> None:
@@ -336,6 +339,7 @@ class ReportsPage(Page):
     # ------------------------------------------------------------ refresh
 
     def refresh(self) -> None:
+        """Rebuild the report for the current choices."""
         if self.table is None or (self.report is not None and self.report.kind is not self.kind):
             self._populate_choices()
         self.errors.hide()
@@ -464,6 +468,7 @@ class ReportsPage(Page):
             self.table.view.setColumnHidden(position, column.key in hidden)
 
     def visible_columns(self) -> list[str]:
+        """Keys of the columns shown, in order; exports use the same list."""
         if self.report is None:
             return []
         hidden = self.hidden.get(self.report.kind, set())

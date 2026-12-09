@@ -53,6 +53,7 @@ class ScoreAnatomyBar(QWidget):
         self._describe()
 
     def set_factors(self, factors: Sequence[ScoreFactor]) -> None:
+        """Show where a Smart Match score came from, factor by factor."""
         self._factors = list(factors)
         self._describe()
         self.update()
@@ -67,9 +68,11 @@ class ScoreAnatomyBar(QWidget):
         self.setAccessibleDescription("; ".join(lines))
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """A thin bar."""
         return QSize(240, px(8))
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw each factor's share of the score, in its color."""
         palette = current_palette()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -211,6 +214,7 @@ class ProgramArt(QLabel):
         self._shown: tuple[OpportunityCategory, bytes | None, str] | None = None
 
     def show_program(self, category: OpportunityCategory, photo: bytes | None, title: str) -> None:
+        """Show a program's own photo, or its category artwork when it has none."""
         self._shown = (category, photo, title)
         ratio = 2.0
         canvas = QPixmap(int(self._size.width() * ratio), int(self._size.height() * ratio))
@@ -314,6 +318,7 @@ class FeaturedBanner(QFrame):
         self._buttons: list[QPushButton] = []
 
     def show_event(self, overview: ShiftOverview, description: str, photo: bytes | None) -> None:
+        """Show the next featured event: art, title, time, place, spots and description."""
         shift = overview.shift
         self.art.show_program(overview.category, photo, overview.opportunity_title)
         self.title.setText(tr("Happening next: {title}", title=overview.opportunity_title))
@@ -340,6 +345,7 @@ class FeaturedBanner(QFrame):
         )
 
     def set_actions(self, buttons: Iterable[QPushButton]) -> None:
+        """Replace the banner's buttons."""
         clear_layout(self._action_row)
         self._buttons = list(buttons)
         for button in self._buttons:
@@ -369,15 +375,18 @@ class Callout(QFrame):
         row.addLayout(self.action_slot)
 
     def set_text(self, heading: str, body: str) -> None:
+        """Change the callout's heading and text."""
         self.heading.setText(heading)
         self.body.setText(body)
         self.setAccessibleName(f"{heading}. {body}")
 
     def set_action(self, button: QPushButton) -> None:
+        """Add the callout's button."""
         self.action_slot.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
 
 
 def describe_activity(item: ActivityItem) -> str:
+    """One activity in words, such as "Priya signed up for Food Pantry on Sat, Nov 7"."""
     if item.kind is ActivityKind.SIGNED_UP and item.shift_starts_at:
         return tr(
             "{volunteer_name} signed up for {opportunity_title} on {format_when}",
@@ -396,6 +405,7 @@ def describe_activity(item: ActivityItem) -> str:
 
 
 def relative_time(moment: datetime, now: datetime) -> str:
+    """How long ago something happened, in words ("5 min ago", "yesterday")."""
     delta = now - moment
     minutes = int(delta.total_seconds() // 60)
     if minutes < 60:
@@ -416,6 +426,7 @@ class ActivityFeed(RowList):
         super().__init__(tr("Recent activity"), interactive=False, min_row=56)
 
     def set_items(self, items: Sequence[ActivityItem], now: datetime) -> None:
+        """Show recent activity, newest first, or a message when there's none."""
         self.clear()
         if not items:
             self.set_empty(tr("Nothing yet. Sign-ups and attendance will appear here."))
@@ -469,6 +480,7 @@ class ShiftCalendar(QCalendarWidget):
         self.updateCells()
 
     def set_shifts(self, overviews: Iterable[ShiftOverview], today: date | None = None) -> None:
+        """Mark which days have shifts, and which still have open spots."""
         self._today = today or date.today()
         days: dict[date, tuple[int, int]] = {}
         for overview in overviews:
@@ -479,6 +491,7 @@ class ShiftCalendar(QCalendarWidget):
         self.updateCells()
 
     def paintCell(self, painter: QPainter, rect: QRect, qdate: QDate) -> None:  # noqa: N802 - Qt API
+        """Draw a day with dots for its shifts."""
         palette = current_palette()
         day = date(qdate.year(), qdate.month(), qdate.day())
         in_month = qdate.month() == self.monthShown()

@@ -117,10 +117,12 @@ def avatar_pixmap(name: str, size: int = 28, ratio: float = 2.0) -> QPixmap:
 
 
 def avatar_icon(name: str, size: int = 28) -> QIcon:
+    """An initials avatar as an icon, for list rows."""
     return QIcon(avatar_pixmap(name, size))
 
 
 def tag_font() -> QFont:
+    """The font for status tags."""
     return ui_font(0.86, 600)
 
 
@@ -218,10 +220,12 @@ class Avatar(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def set_name(self, name: str) -> None:
+        """Change the name the initials and color come from."""
         self._name = name
         self.update()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the initials avatar."""
         painter = QPainter(self)
         paint_avatar(painter, QRectF(self.rect()), self._name)
         painter.end()
@@ -237,6 +241,7 @@ class Tag(QWidget):
         self.set_tag(text, tone)
 
     def set_tag(self, text: str, tone: str | None = None) -> None:
+        """Change the tag's word and, optionally, its tone (good, attention, neutral)."""
         self._text = text
         if tone is not None:
             self._tone = tone
@@ -246,15 +251,19 @@ class Tag(QWidget):
         self.update()
 
     def text(self) -> str:
+        """The tag's word."""
         return self._text
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Just wide enough for the word (and the dot, if any)."""
         return tag_size(self._text, dot=self._dot)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Never narrower than the word."""
         return self.sizeHint()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the tag."""
         painter = QPainter(self)
         paint_tag(painter, QRectF(self.rect()), self._text, self._tone, dot=self._dot)
         painter.end()
@@ -272,6 +281,7 @@ class SpotMeter(QWidget):
         self.setAccessibleName(tr("Spots filled"))
 
     def set_spots(self, filled: int, capacity: int) -> None:
+        """Show how many spots are filled, and say it in words for screen readers."""
         self._filled, self._capacity = filled, max(capacity, 1)
         self.setAccessibleDescription(self._text())
         self.updateGeometry()
@@ -281,14 +291,17 @@ class SpotMeter(QWidget):
         return tr("{filled} of {capacity} filled", filled=self._filled, capacity=self._capacity)
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Room for the meter and its "2 of 8" text."""
         metrics = QFontMetricsF(ui_font(0.93, 500, tabular=True))
         text = metrics.horizontalAdvance(self._text()) + px(10) if self._show_text else 0
         return QSize(round(px(self._bar_width) + text), round(max(metrics.height(), px(10))))
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Never narrower than the meter and its text."""
         return self.sizeHint()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the meter's dots and the "2 of 8" text."""
         painter = QPainter(self)
         height = px(8)
         bar = QRectF(0, (self.height() - height) / 2, px(self._bar_width), height)
@@ -314,12 +327,14 @@ class ScoreRing(QWidget):
         self.set_score(score)
 
     def set_score(self, score: int) -> None:
+        """Show a Smart Match score from 0 to 100, also as an accessible name."""
         self._score = max(0, min(int(score), 100))
         self.setAccessibleName(tr("Match score {score} out of 100", score=self._score))
         self.setToolTip(tr("Match score out of 100"))
         self.update()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the score ring and number."""
         palette = current_palette()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -350,12 +365,14 @@ class IconBadge(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def set_icon(self, icon_name: str, tone: str | None = None) -> None:
+        """Change the badge's icon and, optionally, its tone."""
         self._icon_name = icon_name
         if tone is not None:
             self._tone = tone
         self.update()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the icon badge."""
         palette = current_palette()
         if self._tone == PLAIN:  # for use on a tinted background: a white tile with a blue icon
             background, foreground = palette.surface, palette.primary
@@ -383,6 +400,7 @@ class Dot(QWidget):
         self.setFixedSize(px(size), px(size))
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the dot."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -401,12 +419,14 @@ class Glyph(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def set_icon(self, icon_name: str, token: str | None = None) -> None:
+        """Change the icon and, optionally, its color token."""
         self._icon_name = icon_name
         if token is not None:
             self._token = token
         self.update()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the icon in its theme color."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         image = assets.pixmap(self._icon_name, getattr(current_palette(), self._token), self.width())
@@ -415,6 +435,7 @@ class Glyph(QWidget):
 
 
 def divider() -> QFrame:
+    """A 1-pixel horizontal divider line."""
     line = QFrame()
     line.setProperty("divider", True)
     line.setFixedHeight(1)
@@ -459,6 +480,7 @@ class StatTile(QFrame):
         layout.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignTop)
 
     def set_figure(self, value: str, label: str, attention: bool = False, note: str = "") -> None:
+        """Change the tile's value, label, note and attention marker."""
         from servesync.ui.widgets.common import set_prop  # local: common imports this module
 
         self.value.setText(value)
@@ -477,6 +499,7 @@ class StatTile(QFrame):
         self.update()
 
     def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt API
+        """Draw the tile, with the amber bar when it needs attention."""
         super().paintEvent(event)  # type: ignore[arg-type]
         if not self._attention:
             return
@@ -500,6 +523,7 @@ class TagFlow(QWidget):
         self.setSizePolicy(policy)
 
     def set_tags(self, tags: Sequence[str]) -> None:
+        """Change the tags shown; empty ones are skipped."""
         self._tags = [tag for tag in tags if tag]
         self.setAccessibleName(", ".join(self._tags))
         self.updateGeometry()
@@ -519,23 +543,29 @@ class TagFlow(QWidget):
         return placed, round(y + row_height)
 
     def hasHeightForWidth(self) -> bool:  # noqa: N802 - Qt API
+        """Tags wrap onto more lines when narrow, so the height depends on the width."""
         return True
 
     def heightForWidth(self, width: int) -> int:  # noqa: N802 - Qt API
+        """Height needed to show every tag at this width."""
         return self._place(max(width, 1))[1]
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """Current width, and the height that fits every tag."""
         width = self.width() if self.width() > 0 else px(240)
         return QSize(width, self.heightForWidth(width))
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        """At least one tag wide."""
         return QSize(px(80), self.heightForWidth(max(self.width(), px(80))))
 
     def resizeEvent(self, event: object) -> None:  # noqa: N802 - Qt API
+        """Re-wrap the tags for the new width."""
         super().resizeEvent(event)  # type: ignore[arg-type]
         self.updateGeometry()
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 - Qt API
+        """Draw each tag where it wraps to."""
         painter = QPainter(self)
         for rect, tag in self._place(self.width())[0]:
             paint_tag(painter, rect, tag, self._tone, dot=False)
@@ -613,13 +643,16 @@ class EmptyState(QWidget):
         column.addStretch(1)
 
     def setText(self, message: str) -> None:  # noqa: N802 - mirrors QLabel
+        """Change the empty-state message."""
         self.label.setText(message)
 
     def text(self) -> str:
+        """The empty-state message."""
         return self.label.text()
 
 
 def rounded_clip(rect: QRectF, radius: float) -> QPainterPath:
+    """A rounded-rectangle clip path, so photos and art follow the card's corners."""
     path = QPainterPath()
     path.addRoundedRect(rect, radius, radius)
     return path

@@ -24,6 +24,8 @@ from servesync.services import Services, Session
 
 
 class AppEvents(QObject):
+    """App-wide signals: data changed, appearance changed, and status messages to show and announce."""
+
     data_changed = Signal()
     appearance_changed = Signal()
     status_message = Signal(str)  # shown as a toast and spoken politely
@@ -32,6 +34,8 @@ class AppEvents(QObject):
 
 @dataclass
 class AppContext:
+    """What every screen shares: the services, who is signed in, the event hub, and navigation."""
+
     services: Services
     session: Session
     events: AppEvents
@@ -44,6 +48,7 @@ class AppContext:
             self.events.status_message.emit(message)
 
     def go(self, page_key: str, **options: Any) -> None:
+        """Open a page by its key, passing options such as a filter to apply."""
         self.navigate(page_key, **options)
 
     def announce(self, message: str) -> None:

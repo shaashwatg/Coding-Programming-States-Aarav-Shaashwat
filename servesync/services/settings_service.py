@@ -25,7 +25,10 @@ TOUR_KEY = "tour_seen"
 class SettingsService(Service):
     # Readable before sign-in (the sign-in screen shows the name and uses the theme).
 
+    """Organization details and each person's comfort settings."""
+
     def organization_name(self) -> str:
+        """The organization's name, shown in the sidebar and on reports."""
         return self._store.settings.organization_name()
 
     def appearance(self, session: Session | None = None) -> Appearance:
@@ -49,9 +52,11 @@ class SettingsService(Service):
         return updated
 
     def volunteer_hour_value(self) -> float:
+        """Dollar value of one volunteer hour, used for community-value figures."""
         return self._store.settings.volunteer_hour_value()
 
     def mission_statement(self) -> str:
+        """The mission statement shown on the dashboard and sign-in screen."""
         return self._store.settings.mission_statement()
 
     def set_appearance(

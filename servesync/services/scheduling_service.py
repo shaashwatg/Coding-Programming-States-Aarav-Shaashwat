@@ -53,6 +53,8 @@ logger = logging.getLogger(__name__)
 class SchedulingService(Service):
     # ------------------------------------------------------------ sign-ups
 
+    """Sign-ups and cancellations, eligibility checks, waitlists, group sign-ups and Home notices."""
+
     def why_not_eligible(
         self, session: Session, shift_id: int, volunteer_id: int, role_id: int | None = None
     ) -> list[str]:
@@ -180,6 +182,7 @@ class SchedulingService(Service):
         return self._waitlist_problems(shift_id, volunteer_id)
 
     def leave_waitlist(self, session: Session, shift_id: int, volunteer_id: int) -> None:
+        """Take someone off a shift's waitlist; only they or a leader can."""
         session.require_self_or(Permission.MANAGE_SCHEDULE, volunteer_id)
         if not self._store.waitlist.remove(shift_id, volunteer_id):
             raise BusinessRuleError(tr("You're not on the waitlist for this shift."))
@@ -223,6 +226,7 @@ class SchedulingService(Service):
         return promoted
 
     def fill_from_waitlists(self, shift_ids: Iterable[int]) -> None:
+        """Fill freed spots on several shifts from their waitlists, each shift once, in a fixed order."""
         for shift_id in sorted(set(shift_ids)):
             self.fill_from_waitlist(shift_id)
 
@@ -283,6 +287,7 @@ class SchedulingService(Service):
         return saved
 
     def groups(self, session: Session, shift_id: int) -> list[GroupSignup]:
+        """Every group with spots reserved on a shift (leaders only)."""
         session.require(Permission.MANAGE_SCHEDULE)
         return self._store.engagement.groups_for_shift(shift_id)
 
@@ -320,6 +325,7 @@ class SchedulingService(Service):
         return self._store.notices.for_volunteer(volunteer_id)
 
     def dismiss_notice(self, session: Session, notice_id: int) -> None:
+        """Hide a Home notice; only its owner or a leader can."""
         owner = self._store.notices.owner(notice_id)
         if owner is None:
             raise BusinessRuleError(tr("That message was already removed."))

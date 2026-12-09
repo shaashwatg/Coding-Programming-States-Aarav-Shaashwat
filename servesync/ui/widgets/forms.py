@@ -122,6 +122,7 @@ class FormDialog(QDialog):
         return widget
 
     def add_section(self, title: str) -> None:
+        """Start a new titled group of fields in the form."""
         heading = make_label(title, "section")
         heading.setContentsMargins(0, 14 if self.form.rowCount() else 0, 0, 4)
         self.form.addRow(heading)
@@ -129,6 +130,7 @@ class FormDialog(QDialog):
     # -------------------------------------------------------------- errors
 
     def clear_errors(self) -> None:
+        """Hide every field's error and the banner before checking again."""
         self.banner.hide()
         for widget, error in self._fields.values():
             error.hide()
@@ -161,6 +163,7 @@ class FormDialog(QDialog):
             first.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def show_message(self, message: str) -> None:
+        """Show one message in the banner at the top of the form."""
         self.clear_errors()
         self.banner.setText(message)
         self.banner.show()
@@ -204,9 +207,11 @@ class AvailabilityGrid(QWidget):
                 self._boxes[AvailabilitySlot(day, part)] = box
 
     def slots(self) -> frozenset[AvailabilitySlot]:
+        """The ticked weekday and time-of-day boxes."""
         return frozenset(slot for slot, box in self._boxes.items() if box.isChecked())
 
     def set_slots(self, slots: Iterable[AvailabilitySlot]) -> None:
+        """Tick the boxes for these times."""
         chosen = set(slots)
         for slot, box in self._boxes.items():
             box.setChecked(slot in chosen)
@@ -260,6 +265,7 @@ class SkillPicker(QWidget):
             self.new_skill.clear()
 
     def skills(self) -> frozenset[str]:
+        """The ticked skills."""
         chosen = set()
         for index in range(self.list.count()):
             item = self.list.item(index)
@@ -268,6 +274,7 @@ class SkillPicker(QWidget):
         return frozenset(chosen)
 
     def set_skills(self, skills: Iterable[str]) -> None:
+        """Tick these skills."""
         for index in range(self.list.count()):
             item = self.list.item(index)
             if item is not None:
@@ -300,9 +307,11 @@ class AccessPicker(QWidget):
             self.boxes[need] = box
 
     def set_values(self, values: Iterable[AccessNeed]) -> None:
+        """Tick these access needs."""
         chosen = set(values)
         for need, box in self.boxes.items():
             box.setChecked(need in chosen)
 
     def values(self) -> frozenset[AccessNeed]:
+        """The ticked access needs."""
         return frozenset(need for need, box in self.boxes.items() if box.isChecked())

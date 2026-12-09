@@ -62,6 +62,8 @@ def display_name_sql(table_alias: str = "") -> str:
 
 
 class VolunteerRepository(Repository):
+    """Volunteers with their skills, availability, access needs and certifications."""
+
     def __init__(self, db: Database, skills: SkillRepository) -> None:
         super().__init__(db)
         self._skills = skills
@@ -128,6 +130,7 @@ class VolunteerRepository(Repository):
         return self.get(volunteer_id)
 
     def set_status(self, volunteer_id: int, status: VolunteerStatus) -> None:
+        """Change a volunteer's status (applicant, active, inactive); raises RecordNotFoundError if they don't exist."""
         cursor = self._db.execute(
             """
             UPDATE volunteers
@@ -159,12 +162,14 @@ class VolunteerRepository(Repository):
             )
 
     def remove_certification(self, volunteer_id: int, name: str) -> None:
+        """Remove one certification or waiver from a volunteer."""
         self._db.execute(
             "DELETE FROM volunteer_certifications WHERE volunteer_id = ? AND name = ? COLLATE NOCASE",
             (volunteer_id, name),
         )
 
     def certification_names(self) -> list[str]:
+        """Every certification name in use by volunteers or programs, for suggestions while typing."""
         rows = self._db.query_all(
             """SELECT name FROM volunteer_certifications UNION SELECT name FROM opportunity_certifications
                ORDER BY name COLLATE NOCASE"""
@@ -193,15 +198,18 @@ class VolunteerRepository(Repository):
     # ------------------------------------------------------------------ reads
 
     def get(self, volunteer_id: int) -> Volunteer:
+        """One volunteer by ID; raises RecordNotFoundError if they don't exist."""
         row = self._db.query_one(f"{_SELECT_VOLUNTEER} WHERE volunteer_id = ?", (volunteer_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, volunteer_id)
         return self._hydrate([row])[0]
 
     def exists(self, volunteer_id: int) -> bool:
+        """True if a volunteer with this ID is on file."""
         return self._exists("volunteers", "volunteer_id", volunteer_id)
 
     def find_by_email(self, email: str) -> Volunteer | None:
+        """The volunteer with this email (ignoring capital letters), if any; used to spot duplicates."""
         row = self._db.query_one(f"{_SELECT_VOLUNTEER} WHERE email = ?", (email.strip(),))
         return None if row is None else self._hydrate([row])[0]
 
@@ -290,6 +298,7 @@ class VolunteerRepository(Repository):
         return counts
 
     def count_by_status(self) -> dict[VolunteerStatus, int]:
+        """How many volunteers are in each status, with zero for statuses that have none."""
         counts = dict.fromkeys(VolunteerStatus, 0)
         for row in self._db.query_all("SELECT status, COUNT(*) AS total FROM volunteers GROUP BY status"):
             counts[VolunteerStatus(row["status"])] = row["total"]
@@ -306,6 +315,7 @@ class VolunteerRepository(Repository):
         return [self._to_participation(row) for row in self._db.query_all(sql, params)]
 
     def get_participation(self, volunteer_id: int) -> VolunteerParticipation:
+        """A volunteer's hours, attendance, no-shows and reliability, from the volunteer_participation view."""
         row = self._db.query_one("SELECT * FROM volunteer_participation WHERE volunteer_id = ?", (volunteer_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, volunteer_id)

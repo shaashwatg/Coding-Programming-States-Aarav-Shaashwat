@@ -16,6 +16,11 @@ from typing import Protocol
 
 
 class Clock(Protocol):
+    """
+    Anything that can tell the time; services ask a Clock instead of calling datetime.now() so tests can fix the
+    time.
+    """
+
     def now(self) -> datetime:
         """Current local time, to the minute."""
         ...
@@ -25,6 +30,7 @@ class SystemClock:
     """The real wall clock."""
 
     def now(self) -> datetime:
+        """The computer's local time, to the minute."""
         return datetime.now().replace(second=0, microsecond=0)
 
 
@@ -35,10 +41,13 @@ class FixedClock:
         self._moment = moment.replace(second=0, microsecond=0)
 
     def now(self) -> datetime:
+        """The fixed moment this clock was set to."""
         return self._moment
 
     def set(self, moment: datetime) -> None:
+        """Move the clock to a new moment (to the minute)."""
         self._moment = moment.replace(second=0, microsecond=0)
 
     def advance(self, delta: timedelta) -> None:
+        """Move the clock forward, so tests can check what happens after a shift starts or a lockout ends."""
         self._moment += delta

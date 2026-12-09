@@ -12,6 +12,8 @@ from servesync.models import IssuedDocument
 
 
 class DocumentRepository(Repository):
+    """Every service record and certificate issued as a PDF, kept by its verification code."""
+
     def add(
         self,
         *,
@@ -48,6 +50,7 @@ class DocumentRepository(Repository):
         return True
 
     def find(self, code: str) -> IssuedDocument | None:
+        """The issued document with this verification code, or None if no such code was ever issued."""
         row = self._db.query_one(
             """SELECT d.*, v.first_name || ' ' || v.last_name AS volunteer_name
                FROM issued_documents AS d JOIN volunteers AS v ON v.volunteer_id = d.volunteer_id

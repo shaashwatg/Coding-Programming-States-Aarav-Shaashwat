@@ -89,6 +89,7 @@ class DataStore:
         return volunteers == 0 and accounts == 0
 
     def close(self) -> None:
+        """Close the database connection."""
         self.db.close()
 
     def __enter__(self) -> DataStore:

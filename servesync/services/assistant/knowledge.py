@@ -21,6 +21,8 @@ from servesync.services.assistant.language import STOPWORDS, stems
 
 @dataclass(frozen=True, slots=True)
 class HelpArticle:
+    """One help topic Ask ServeSync can answer: a title, extra words people use for it, and the steps."""
+
     title: str
     keywords: str  # extra words people use for this topic
     steps: tuple[str, ...]
@@ -206,7 +208,7 @@ ARTICLES: tuple[HelpArticle, ...] = (
         "autopilot staffing studio forecast turnout attendance fill schedule plan draft short lapsed invite retention",
         (
             "Open Staffing Studio and read Autopilot's draft: each line says who, where, and why.",
-            "Untick anyone you'd rather not ask, then choose Sign up selected. Undo last approval reverses it.",
+            "Uncheck anyone you'd rather not ask, then choose Sign up selected. Undo last approval reverses it.",
             "Check the Attendance forecast for shifts that may come up short, and Worth a personal invitation "
             "for regulars who have stopped coming.",
         ),

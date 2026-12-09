@@ -25,6 +25,8 @@ _SELECT_OPPORTUNITY = """
 
 
 class OpportunityRepository(Repository):
+    """Programs and events ("opportunities"), with the skills and certifications they need."""
+
     def __init__(self, db: Database, skills: SkillRepository) -> None:
         super().__init__(db)
         self._skills = skills
@@ -32,6 +34,7 @@ class OpportunityRepository(Repository):
     # ----------------------------------------------------------------- writes
 
     def add(self, opportunity: Opportunity) -> Opportunity:
+        """Save a new program with its skills and certifications in one transaction."""
         self._require_new(opportunity.opportunity_id, _ENTITY)
         with self._db.transaction():
             cursor = self._db.execute(
@@ -51,6 +54,7 @@ class OpportunityRepository(Repository):
         return self.get(new_id)
 
     def update(self, opportunity: Opportunity) -> Opportunity:
+        """Save changes to an existing program, replacing its skill and certification lists."""
         opportunity_id = self._require_saved(opportunity.opportunity_id, _ENTITY)
         with self._db.transaction():
             cursor = self._db.execute(
@@ -76,6 +80,7 @@ class OpportunityRepository(Repository):
         return self.get(opportunity_id)
 
     def set_status(self, opportunity_id: int, status: OpportunityStatus) -> None:
+        """Change a program's status (draft, open, closed); raises RecordNotFoundError if it doesn't exist."""
         cursor = self._db.execute(
             """
             UPDATE opportunities
@@ -104,12 +109,14 @@ class OpportunityRepository(Repository):
     # ------------------------------------------------------------------ reads
 
     def get(self, opportunity_id: int) -> Opportunity:
+        """One program by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one(f"{_SELECT_OPPORTUNITY} WHERE opportunity_id = ?", (opportunity_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, opportunity_id)
         return self._hydrate([row])[0]
 
     def exists(self, opportunity_id: int) -> bool:
+        """True if a program with this ID is on file."""
         return self._exists("opportunities", "opportunity_id", opportunity_id)
 
     def find_all(
@@ -140,6 +147,7 @@ class OpportunityRepository(Repository):
         return self._hydrate(rows)
 
     def count_by_status(self) -> dict[OpportunityStatus, int]:
+        """How many programs are in each status, with zero for statuses that have none."""
         counts = dict.fromkeys(OpportunityStatus, 0)
         for row in self._db.query_all("SELECT status, COUNT(*) AS total FROM opportunities GROUP BY status"):
             counts[OpportunityStatus(row["status"])] = row["total"]

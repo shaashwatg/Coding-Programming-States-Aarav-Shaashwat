@@ -70,6 +70,8 @@ class StatusChange:
 class VolunteerService(Service):
     # ----------------------------------------------------------------- leaders
 
+    """Volunteers: registration, profiles, the recruitment pipeline, hour goals and certifications."""
+
     def register(self, session: Session, volunteer: Volunteer) -> Volunteer:
         """Add a new volunteer (usually as an Applicant awaiting approval)."""
         session.require(Permission.MANAGE_VOLUNTEERS)
@@ -149,6 +151,7 @@ class VolunteerService(Service):
         skill: str | None = None,
         available_in: AvailabilitySlot | None = None,
     ) -> list[Volunteer]:
+        """Find volunteers by status, name, email, phone or skill (leaders only)."""
         session.require(Permission.MANAGE_VOLUNTEERS)
         return self._store.volunteers.find_all(status=status, search=search, skill=skill, available_in=available_in)
 
@@ -168,6 +171,7 @@ class VolunteerService(Service):
     # ------------------------------------------------ leaders or self-service
 
     def get(self, session: Session, volunteer_id: int) -> Volunteer:
+        """One volunteer's profile; volunteers can only open their own."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         return self._store.volunteers.get(volunteer_id)
 
@@ -210,11 +214,13 @@ class VolunteerService(Service):
         return self._store.volunteers.update(dataclasses.replace(volunteer, hour_goal=goal, hour_goal_due=day))
 
     def clear_hour_goal(self, session: Session, volunteer_id: int) -> Volunteer:
+        """Remove a volunteer's hour goal; only they or a leader can."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         volunteer = self._store.volunteers.get(volunteer_id)
         return self._store.volunteers.update(dataclasses.replace(volunteer, hour_goal=None, hour_goal_due=None))
 
     def hour_goal_progress(self, session: Session, volunteer_id: int) -> HourGoalProgress | None:
+        """Progress toward a volunteer's hour goal, or None if they haven't set one."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         logged = [
             (log.served_on, log.hours)
@@ -271,6 +277,7 @@ class VolunteerService(Service):
         return self._store.volunteers.get(volunteer_id)
 
     def remove_certification(self, session: Session, volunteer_id: int, name: str) -> Volunteer:
+        """Remove a certification or waiver from a volunteer (leaders only)."""
         session.require(Permission.MANAGE_VOLUNTEERS)
         self._store.volunteers.remove_certification(volunteer_id, name)
         person = self._store.volunteers.get(volunteer_id).full_name
@@ -296,6 +303,7 @@ class VolunteerService(Service):
         return sorted(found, key=lambda pair: (pair[1].expires_on, pair[0].last_name))
 
     def participation(self, session: Session, volunteer_id: int) -> VolunteerParticipation:
+        """A volunteer's hours, attendance, no-shows and reliability; volunteers see only their own."""
         session.require_self_or(Permission.MANAGE_VOLUNTEERS, volunteer_id)
         return self._store.volunteers.get_participation(volunteer_id)
 

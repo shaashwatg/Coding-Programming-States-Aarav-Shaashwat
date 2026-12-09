@@ -71,6 +71,8 @@ STRETCH_MIN = 180
 
 @dataclass(frozen=True)
 class Column(Generic[T]):
+    """One table column: its header, how to get the value, and optionally how to sort and draw it."""
+
     header: str
     value: Callable[[T], object]
     sort: Callable[[T], object] | None = None
@@ -106,36 +108,45 @@ def _sortable(value: object) -> object:
 
 
 class RecordTableModel(QAbstractTableModel, Generic[T]):
+    """Qt table model over a list of records, so any list of objects can be shown, sorted and searched."""
+
     def __init__(self, columns: Sequence[Column[T]]) -> None:
         super().__init__()
         self._columns = list(columns)
         self._records: list[T] = []
 
     def set_records(self, records: Sequence[T]) -> None:
+        """Replace the rows with new records."""
         self.beginResetModel()
         self._records = list(records)
         self.endResetModel()
 
     def record(self, row: int) -> T | None:
+        """The record on a row, or None if the row doesn't exist."""
         return self._records[row] if 0 <= row < len(self._records) else None
 
     @property
     def records(self) -> list[T]:
+        """A copy of every record, in their original order."""
         return list(self._records)
 
     @property
     def columns(self) -> list[Column[T]]:
+        """The table's columns."""
         return self._columns
 
     # Qt model interface -------------------------------------------------
 
     def rowCount(self, parent: AnyIndex = QModelIndex()) -> int:  # noqa: B008, N802 - Qt API
+        """Number of rows (Qt model interface)."""
         return 0 if parent.isValid() else len(self._records)
 
     def columnCount(self, parent: AnyIndex = QModelIndex()) -> int:  # noqa: B008, N802 - Qt API
+        """Number of columns (Qt model interface)."""
         return 0 if parent.isValid() else len(self._columns)
 
     def headerData(self, section: int, orientation: Qt.Orientation, role: int = Qt.ItemDataRole.DisplayRole) -> Any:  # noqa: N802
+        """Column headers in the current language (Qt model interface)."""
         if orientation != Qt.Orientation.Horizontal:
             return None
         if role == Qt.ItemDataRole.DisplayRole:
@@ -148,6 +159,7 @@ class RecordTableModel(QAbstractTableModel, Generic[T]):
         return None
 
     def data(self, index: AnyIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
+        """A cell's text, sort key, alignment or tooltip (Qt model interface)."""
         if not index.isValid():
             return None
         record = self._records[index.row()]
@@ -226,6 +238,7 @@ class RecordDelegate(QStyledItemDelegate, Generic[T]):
     # ------------------------------------------------------------ Qt hooks
 
     def sizeHint(self, option: QStyleOptionViewItem, index: AnyIndex) -> QSize:  # noqa: N802 - Qt API
+        """Row height that fits the cell's content at the current text size."""
         column, record = self._cell(index)
         left, right = self._padding(index)
         main_font, small_font = self._fonts(column)
@@ -242,6 +255,7 @@ class RecordDelegate(QStyledItemDelegate, Generic[T]):
         return QSize(round(width + left + right + 2), self._table.row_height())
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: AnyIndex) -> None:
+        """Draw a cell, using its column's custom painter when it has one."""
         palette = current_palette()
         column, record = self._cell(index)
         rect = QRectF(option.rect)
@@ -427,6 +441,7 @@ class RecordTable(QWidget, Generic[T]):
         self.selection_changed.emit(self.selected())
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt API
+        """Refit the columns to the new width."""
         super().resizeEvent(event)
         self._fit_columns()
 
@@ -458,28 +473,34 @@ class RecordTable(QWidget, Generic[T]):
                 header.setSectionResizeMode(position, QHeaderView.ResizeMode.Stretch)
 
     def set_empty_message(self, message: str) -> None:
+        """Change the message shown when no rows match."""
         self._empty.setText(message)
 
     def selected(self) -> T | None:
+        """The selected record, or None."""
         rows = self.view.selectionModel().selectedRows()
         if not rows:
             return None
         return self._model.record(self._proxy.mapToSource(rows[0]).row())
 
     def select_source_row(self, row: int) -> None:
+        """Select the row showing a given record, even when the table is sorted."""
         index = self._proxy.mapFromSource(self._model.index(row, 0))
         if index.isValid():
             self.view.selectRow(index.row())
             self.view.scrollTo(index)
 
     def select_first(self) -> None:
+        """Select the first row, if there is one."""
         if self._proxy.rowCount() > 0:
             self.view.selectRow(0)
 
     def records(self) -> list[T]:
+        """Every record in the table."""
         return self._model.records
 
     def sort_by(self, column: int, descending: bool = False) -> None:
+        """Sort by a column, ascending unless ``descending``."""
         order = Qt.SortOrder.DescendingOrder if descending else Qt.SortOrder.AscendingOrder
         self.view.sortByColumn(column, order)
 

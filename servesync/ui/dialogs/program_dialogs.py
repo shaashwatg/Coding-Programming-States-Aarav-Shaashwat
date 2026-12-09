@@ -38,6 +38,8 @@ from servesync.ui.widgets.visuals import ProgramArt
 
 
 class OpportunityDialog(FormDialog):
+    """Add or edit a program: title, description, category, skills, certifications, access, photo and impact unit."""
+
     def __init__(self, ctx: AppContext, opportunity: Opportunity | None = None, parent: QWidget | None = None) -> None:
         creating = opportunity is None
         super().__init__(
@@ -110,7 +112,7 @@ class OpportunityDialog(FormDialog):
         self.art = ProgramArt(200, 128)
         photo_row.addWidget(self.art)
         buttons = QVBoxLayout()
-        buttons.addWidget(make_button(tr("Choose photo..."), on_click=self._choose_photo))
+        buttons.addWidget(make_button(tr("Choose photo…"), on_click=self._choose_photo))
         self.remove_photo_button = make_button(tr("Remove photo"), on_click=self._remove_photo)
         buttons.addWidget(self.remove_photo_button)
         buttons.addStretch(1)
@@ -182,6 +184,7 @@ class OpportunityDialog(FormDialog):
         self._refresh_art()
 
     def submit(self) -> bool:
+        """Save the program; any problem is shown beside its field."""
         original = self._original
         opportunity = Opportunity(
             title=self.title_edit.text(),
@@ -271,6 +274,7 @@ class ShiftDialog(FormDialog):
         self.resize(560, 520)
 
     def submit(self) -> bool:
+        """Save the shift (or the weekly series); any problem is shown beside its field."""
         day = from_qdate(self.day.date())
         starts = datetime.combine(day, from_qtime(self.start.time()))
         ends = datetime.combine(day, from_qtime(self.end.time()))

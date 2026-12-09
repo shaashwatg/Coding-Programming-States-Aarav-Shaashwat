@@ -19,7 +19,10 @@ from servesync.models import Notice, NoticeKind, WaitlistEntry
 
 
 class WaitlistRepository(Repository):
+    """People waiting for a spot on a full shift, oldest first."""
+
     def add(self, shift_id: int, volunteer_id: int, joined_at: datetime) -> None:
+        """Put a volunteer on a shift's waitlist; joining twice is refused with a plain message."""
         try:
             self._db.execute(
                 "INSERT INTO waitlist (shift_id, volunteer_id, joined_at) VALUES (?, ?, ?)",
@@ -59,12 +62,19 @@ class WaitlistRepository(Repository):
         ]
 
     def shifts_for(self, volunteer_id: int) -> list[int]:
+        """IDs of the shifts a volunteer is waiting for."""
         rows = self._db.query_all("SELECT shift_id FROM waitlist WHERE volunteer_id = ?", (volunteer_id,))
         return [row["shift_id"] for row in rows]
 
 
 class NoticeRepository(Repository):
+    """
+    Notices shown on a volunteer's Home page, stored as what happened and worded in the reader's language when
+    shown.
+    """
+
     def add(self, volunteer_id: int, kind: NoticeKind, shift_id: int, created_at: datetime) -> None:
+        """Leave a notice for a volunteer about a shift (for example, "you moved up from the waitlist")."""
         self._db.execute(
             "INSERT INTO notices (volunteer_id, kind, shift_id, created_at) VALUES (?, ?, ?, ?)",
             (volunteer_id, kind.value, shift_id, datetime_to_db(created_at)),
@@ -102,11 +112,14 @@ class NoticeRepository(Repository):
         ]
 
     def owner(self, notice_id: int) -> int | None:
+        """The volunteer a notice belongs to, so nobody can dismiss someone else's."""
         value = self._db.query_value("SELECT volunteer_id FROM notices WHERE notice_id = ?", (notice_id,))
         return int(value) if value is not None else None
 
     def delete_for_volunteer(self, volunteer_id: int) -> None:
+        """Remove all of a volunteer's notices (used when their details are deleted)."""
         self._db.execute("DELETE FROM notices WHERE volunteer_id = ?", (volunteer_id,))
 
     def dismiss(self, notice_id: int) -> None:
+        """Hide a notice once the volunteer has read it."""
         self._db.execute("UPDATE notices SET dismissed = 1 WHERE notice_id = ?", (notice_id,))

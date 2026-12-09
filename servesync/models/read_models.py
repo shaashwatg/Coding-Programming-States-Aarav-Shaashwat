@@ -41,14 +41,17 @@ class ShiftOverview:
 
     @property
     def open_spots(self) -> int:
+        """Spots still free (never negative, even if capacity was lowered)."""
         return max(self.shift.capacity - self.filled, 0)
 
     @property
     def is_full(self) -> bool:
+        """True when every spot is taken; the waitlist opens."""
         return self.filled >= self.shift.capacity
 
     @property
     def fill_ratio(self) -> float:
+        """Share of spots filled, from 0 to 1, for progress bars and spot meters."""
         return min(self.filled / self.shift.capacity, 1.0)
 
 
@@ -64,10 +67,12 @@ class RosterEntry:
 
     @property
     def display_phone(self) -> str:
+        """The volunteer's phone formatted for reading aloud on a call list."""
         return format_phone(self.volunteer_phone)
 
     @property
     def role_display(self) -> str:
+        """The role this person fills, or "General" when the shift has no roles."""
         return self.role_name or tr("General")
 
 

@@ -25,7 +25,10 @@ _SELECT_ACCOUNT = """
 class AccountRepository(Repository):
     # ----------------------------------------------------------------- writes
 
+    """Sign-in accounts: usernames, roles, password hashes and lockout counters (never plain passwords)."""
+
     def add(self, account: UserAccount) -> UserAccount:
+        """Save a new account; a volunteer account must point to an existing volunteer."""
         self._require_new(account.account_id, _ENTITY)
         with self._db.transaction():
             if account.volunteer_id is not None and not self._exists(
@@ -49,12 +52,15 @@ class AccountRepository(Repository):
         return dataclasses.replace(account, account_id=int(cursor.lastrowid or 0))
 
     def update_password_hash(self, account_id: int, password_hash: str) -> None:
+        """Replace an account's password hash (after a change, a reset, or a stronger hashing cost)."""
         self._update(account_id, "password_hash = ?", (password_hash,))
 
     def set_active(self, account_id: int, is_active: bool) -> None:
+        """Enable or disable an account; disabled accounts can't sign in but keep their history."""
         self._update(account_id, "is_active = ?", (int(is_active),))
 
     def record_failed_login(self, account_id: int, *, locked_until: datetime | None) -> None:
+        """Count a wrong password and, after too many, store when the lockout ends."""
         self._update(
             account_id,
             "failed_login_count = failed_login_count + 1, locked_until = ?",
@@ -62,6 +68,7 @@ class AccountRepository(Repository):
         )
 
     def record_successful_login(self, account_id: int, when: datetime) -> None:
+        """Reset the failure count and record when the person signed in."""
         self._update(
             account_id,
             "failed_login_count = 0, locked_until = NULL, last_login_at = ?",
@@ -79,9 +86,11 @@ class AccountRepository(Repository):
         self._db.execute("DELETE FROM user_accounts WHERE volunteer_id = ?", (volunteer_id,))
 
     def exists(self, account_id: int) -> bool:
+        """True if an account with this ID is on file."""
         return self._exists("user_accounts", "account_id", account_id)
 
     def get(self, account_id: int) -> UserAccount:
+        """One account by ID; raises RecordNotFoundError if it doesn't exist."""
         row = self._db.query_one(f"{_SELECT_ACCOUNT} WHERE account_id = ?", (account_id,))
         if row is None:
             raise RecordNotFoundError(_ENTITY, account_id)
@@ -93,10 +102,12 @@ class AccountRepository(Repository):
         return None if row is None else self._to_account(row)
 
     def find_by_volunteer(self, volunteer_id: int) -> UserAccount | None:
+        """The sign-in account linked to a volunteer, if they have one."""
         row = self._db.query_one(f"{_SELECT_ACCOUNT} WHERE volunteer_id = ?", (volunteer_id,))
         return None if row is None else self._to_account(row)
 
     def find_all(self) -> list[UserAccount]:
+        """Every account, leaders first, then by username."""
         rows = self._db.query_all(f"{_SELECT_ACCOUNT} ORDER BY role, username")
         return [self._to_account(row) for row in rows]
 

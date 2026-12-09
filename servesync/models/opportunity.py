@@ -139,14 +139,17 @@ class Shift:
 
     @property
     def duration_hours(self) -> float:
+        """Length of the shift in hours (two decimal places); attendance can never record more than this."""
         return round((self.ends_at - self.starts_at).total_seconds() / 3600, 2)
 
     @property
     def weekday(self) -> Weekday:
+        """The weekday the shift starts on, matched against volunteers' availability."""
         return Weekday(self.starts_at.weekday())
 
     @property
     def day_part(self) -> DayPart:
+        """Morning, afternoon or evening, from the start time; used by Smart Match's availability score."""
         return DayPart.from_hour(self.starts_at.hour)
 
     def overlaps(self, starts_at: datetime, ends_at: datetime) -> bool:
@@ -154,4 +157,5 @@ class Shift:
         return self.starts_at < ends_at and starts_at < self.ends_at
 
     def has_started(self, now: datetime | None = None) -> bool:
+        """True once the start time has passed: sign-ups close and attendance opens."""
         return self.starts_at <= (now or datetime.now())

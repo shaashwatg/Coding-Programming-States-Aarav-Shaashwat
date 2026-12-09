@@ -36,6 +36,8 @@ _MAX_CODE_ATTEMPTS = 20
 
 @dataclass(frozen=True, slots=True)
 class Milestone:
+    """A service-hours milestone (25, 50 or 100 hours) and the day it was reached."""
+
     hours: int
     reached_on: date
 
@@ -49,6 +51,7 @@ class Verification:
 
     @property
     def genuine(self) -> bool:
+        """True if the code matches a document ServeSync really issued."""
         return self.document is not None
 
     @property
@@ -62,6 +65,7 @@ class Verification:
 
 
 def new_code() -> str:
+    """A random verification code from an alphabet without look-alike characters (no 0/O or 1/I/L)."""
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
@@ -100,6 +104,8 @@ def milestones_reached(records: Iterable[ServiceRecord]) -> list[Milestone]:
 
 
 class RecordsService(Service):
+    """Service records, milestone certificates and their verification codes."""
+
     def issue_service_record(self, session: Session, volunteer_id: int, start: date, end: date) -> str:
         """Record that a service-hours PDF is being issued for this period; returns its code."""
         session.require_self_or(Permission.VIEW_REPORTS, volunteer_id)
@@ -109,6 +115,7 @@ class RecordsService(Service):
         return self._issue(session, kind="SERVICE_RECORD", volunteer_id=volunteer_id, hours=hours, start=start, end=end)
 
     def milestones(self, session: Session, volunteer_id: int) -> list[Milestone]:
+        """Milestones a volunteer has reached, each dated by the shift that crossed it."""
         session.require_self_or(Permission.VIEW_REPORTS, volunteer_id)
         return milestones_reached(self._store.assignments.history(volunteer_id))
 

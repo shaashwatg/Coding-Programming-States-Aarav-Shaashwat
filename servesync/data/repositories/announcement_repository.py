@@ -21,9 +21,12 @@ _SELECT = """
 
 
 class AnnouncementRepository(Repository):
+    """Leaders' notes to everyone signed up for one program or one shift."""
+
     def add(
         self, *, body: str, posted_by: str, posted_at: datetime, opportunity_id: int | None, shift_id: int | None
     ) -> Announcement:
+        """Save an announcement for exactly one program or one shift (the database enforces "exactly one")."""
         cursor = self._db.execute(
             """INSERT INTO announcements (opportunity_id, shift_id, body, posted_by, posted_at)
                VALUES (?, ?, ?, ?, ?)""",
@@ -32,12 +35,14 @@ class AnnouncementRepository(Repository):
         return self.get(int(cursor.lastrowid or 0))
 
     def get(self, announcement_id: int) -> Announcement:
+        """One announcement by ID; raises RecordNotFoundError if it was deleted."""
         row = self._db.query_one(f"{_SELECT} WHERE an.announcement_id = ?", (announcement_id,))
         if row is None:
             raise RecordNotFoundError(tr("Announcement"), announcement_id)
         return self._to_announcement(row)
 
     def delete(self, announcement_id: int) -> None:
+        """Delete an announcement; raises RecordNotFoundError if it was already gone."""
         cursor = self._db.execute("DELETE FROM announcements WHERE announcement_id = ?", (announcement_id,))
         if cursor.rowcount == 0:
             raise RecordNotFoundError(tr("Announcement"), announcement_id)

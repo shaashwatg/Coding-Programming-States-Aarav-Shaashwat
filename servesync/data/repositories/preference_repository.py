@@ -16,7 +16,10 @@ MAX_VALUE_LENGTH = 40
 
 
 class PreferenceRepository(Repository):
+    """Each account's comfort settings (theme, text size, motion, language) as key-value pairs."""
+
     def get_all(self, account_id: int) -> dict[str, str]:
+        """All of one account's saved settings; missing keys fall back to defaults in Appearance."""
         rows = self._db.query_all("SELECT key, value FROM account_preferences WHERE account_id = ?", (account_id,))
         return {row["key"]: row["value"] for row in rows}
 

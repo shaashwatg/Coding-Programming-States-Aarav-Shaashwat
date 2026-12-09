@@ -15,13 +15,18 @@ from servesync.data.repositories.base import Repository
 
 @dataclass(frozen=True, slots=True)
 class SkillUsage:
+    """How many volunteers have a skill and how many programs need it, for tidying the skill list."""
+
     name: str
     volunteer_count: int
     opportunity_count: int
 
 
 class SkillRepository(Repository):
+    """The shared skill catalogue; names are unique regardless of capital letters."""
+
     def list_names(self) -> list[str]:
+        """Every skill name in alphabetical order, ignoring case."""
         rows = self._db.query_all("SELECT name FROM skills ORDER BY name COLLATE NOCASE")
         return [row["name"] for row in rows]
 

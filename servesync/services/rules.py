@@ -54,6 +54,10 @@ OPPORTUNITY_TRANSITIONS: Mapping[OpportunityStatus, frozenset[OpportunityStatus]
 
 
 def check_volunteer_transition(current: VolunteerStatus, new: VolunteerStatus) -> None:
+    """
+    Allow only real changes along the recruitment pipeline (Applicant to Active or Inactive; Active and Inactive
+    back and forth).
+    """
     if current is new:
         raise BusinessRuleError(tr("This volunteer is already {label}.", label=new.label))
     if new not in VOLUNTEER_TRANSITIONS[current]:
@@ -63,6 +67,7 @@ def check_volunteer_transition(current: VolunteerStatus, new: VolunteerStatus) -
 
 
 def check_opportunity_transition(current: OpportunityStatus, new: OpportunityStatus) -> None:
+    """Allow only Draft to Open, Open to Closed, and Closed back to Open; a program never returns to Draft."""
     if current is new:
         raise BusinessRuleError(tr("This opportunity is already {label}.", label=new.label))
     if new not in OPPORTUNITY_TRANSITIONS[current]:
@@ -82,6 +87,7 @@ def missing_certifications(volunteer: Volunteer, required: Iterable[str], on: da
 
 
 def certification_message(volunteer: Volunteer, missing: Sequence[str]) -> str:
+    """The plain-language reason someone can't sign up: which certifications they're missing or which have expired."""
     return tr(
         "{full_name} needs a current certification for this program: {names}.",
         full_name=volunteer.full_name,
@@ -280,18 +286,22 @@ class HourGoalProgress:
 
     @property
     def remaining(self) -> float:
+        """Hours still to go (never negative)."""
         return max(self.goal - self.served, 0.0)
 
     @property
     def share(self) -> float:
+        """Share of the goal reached, from 0 to 1, for the progress bar."""
         return min(self.served / self.goal, 1.0)
 
     @property
     def reached(self) -> bool:
+        """True once the goal is met."""
         return self.served >= self.goal
 
     @property
     def on_pace(self) -> bool:
+        """True if the volunteer has served at least as much as an even pace would need by today."""
         return self.served >= self.expected_by_now
 
     @property
@@ -314,11 +324,13 @@ class HourGoalProgress:
 
     @property
     def finishes_in_time(self) -> bool:
+        """True if, at the pace so far, the goal will be met by its due date."""
         projected = self.projected_finish
         return projected is not None and projected <= self.due
 
 
 def school_year_start(today: date) -> date:
+    """August 1 of the current school year, where hour goals and "This school year" reports start."""
     return date(today.year if today.month >= 8 else today.year - 1, 8, 1)
 
 
